@@ -44,6 +44,7 @@
         "https://rueca.dev/r/prompt-box.json",
         "https://rueca.dev/r/quick-add.json",
         "https://rueca.dev/r/scrub.json",
+        "https://rueca.dev/r/shell.json",
         "https://rueca.dev/r/slider.json",
         "https://rueca.dev/r/special.json",
         "https://rueca.dev/r/stack.json",
@@ -824,6 +825,59 @@
           "path": "src/kit/ui/scrub.tsx",
           "type": "registry:component",
           "target": "@components/studio/ui/scrub.tsx"
+        }
+      ]
+    },
+    {
+      "name": "shell",
+      "type": "registry:component",
+      "title": "Shell",
+      "description": "Shell — part of the Rueca kit.",
+      "dependencies": [
+        "@base-ui/react@^1.9.0",
+        "@fontsource-variable/geist-mono@^5.3.0",
+        "lucide-react@^1.54.0",
+        "tailwindcss@^4.3.3",
+        "zustand@^5.0.15"
+      ],
+      "registryDependencies": [
+        "https://rueca.dev/r/core.json"
+      ],
+      "files": [
+        {
+          "path": "src/kit/shell/Controls.tsx",
+          "type": "registry:component",
+          "target": "@components/studio/shell/Controls.tsx"
+        },
+        {
+          "path": "src/kit/shell/index.ts",
+          "type": "registry:lib",
+          "target": "@components/studio/shell/index.ts"
+        },
+        {
+          "path": "src/kit/shell/MotionDock.tsx",
+          "type": "registry:component",
+          "target": "@components/studio/shell/MotionDock.tsx"
+        },
+        {
+          "path": "src/kit/shell/notes.tsx",
+          "type": "registry:component",
+          "target": "@components/studio/shell/notes.tsx"
+        },
+        {
+          "path": "src/kit/shell/rows.tsx",
+          "type": "registry:component",
+          "target": "@components/studio/shell/rows.tsx"
+        },
+        {
+          "path": "src/kit/shell/shell.css",
+          "type": "registry:file",
+          "target": "@components/studio/shell/shell.css"
+        },
+        {
+          "path": "src/kit/shell/Shell.tsx",
+          "type": "registry:component",
+          "target": "@components/studio/shell/Shell.tsx"
         }
       ]
     },
