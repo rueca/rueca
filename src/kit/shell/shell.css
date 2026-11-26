@@ -182,7 +182,7 @@
 .rk-client .rk-cbar{left:50%;bottom:14px;transform:translateX(-50%);height:40px;padding:0 4px;border-radius:12px;background:var(--panel);box-shadow:0 0 0 .5px var(--line),var(--shadow);display:flex;align-items:center;gap:2px}
 .rk-client .rk-cbar button{height:32px;padding:0 12px;border-radius:8px;display:flex;align-items:center;gap:8px;color:var(--fg-2);font-weight:550}
 .rk-client .rk-cbar button:hover{background:var(--ctl);color:var(--fg)}
-.rk-client .rk-cbar button[aria-pressed=true]{background:var(--ink);color:var(--on-ink)}
+.rk-client .rk-cbar button[aria-pressed=true]{background:var(--ctl-h);color:var(--fg)}
 
 .rk-pop{position:absolute;z-index:20;min-width:200px;padding:4px;border-radius:10px;background:var(--panel);box-shadow:0 0 0 .5px var(--line),var(--shadow)}
 .rk-pop-item{cursor:default;outline:0;display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;border-radius:6px;text-align:left;color:var(--fg)}
@@ -231,3 +231,6 @@ button.rk-crumb:hover{color:var(--fg)}
 .rk-link:hover{color:var(--fg)}
 .rk-pop{position:relative}
 .rk-pal,.rk-cmp{position:absolute}
+.rk-client .rk-cbar .rk-primary{background:var(--ink);color:var(--on-ink);margin-left:2px}
+.rk-client .rk-cbar .rk-primary:hover{background:var(--ink);color:var(--on-ink);opacity:.88}
+.rk-note .rk-meta .rk-link{margin-right:4px}

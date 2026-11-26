@@ -837,6 +837,7 @@
         "@base-ui/react@^1.9.0",
         "@fontsource-variable/geist-mono@^5.3.0",
         "lucide-react@^1.54.0",
+        "react-grab@^0.2.0",
         "tailwindcss@^4.3.3",
         "zustand@^5.0.15"
       ],
@@ -853,6 +854,16 @@
           "path": "src/kit/shell/index.ts",
           "type": "registry:lib",
           "target": "@components/studio/shell/index.ts"
+        },
+        {
+          "path": "src/kit/shell/link-notes.ts",
+          "type": "registry:lib",
+          "target": "@components/studio/shell/link-notes.ts"
+        },
+        {
+          "path": "src/kit/shell/locate.ts",
+          "type": "registry:lib",
+          "target": "@components/studio/shell/locate.ts"
         },
         {
           "path": "src/kit/shell/MotionDock.tsx",

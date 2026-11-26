@@ -56,8 +56,11 @@ export interface StudioSnapshot {
 
 /** Where a comment points. x, y are in artboard units (0–1 across it): 'artboard' is a point on it, 'canvas' a point
     on the stage around it (so outside 0–1, e.g. x: -0.2 is a fifth of its width to its left), 'param' a knob. */
+/** Where the thing under a pin lives in the code, when the tool could tell (a React dev build). Every field is optional. */
+export interface NoteSource { component?: string; file?: string; line?: number; column?: number; selector?: string }
+
 export type NoteAnchor =
-  | { on: 'artboard'; x: number; y: number; target?: string }
+  | { on: 'artboard'; x: number; y: number; target?: string; source?: NoteSource }
   | { on: 'canvas'; x: number; y: number }
   | { on: 'param'; key: string }
 
@@ -229,6 +232,15 @@ export const CANVAS_REACH = 50
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 
+/** A source as stored: only the known fields, only sane values. */
+export function cleanSource(v: unknown): NoteSource | undefined {
+  if (!isObj(v)) return undefined
+  const out: NoteSource = {}
+  for (const k of ['component', 'file', 'selector'] as const) if (typeof v[k] === 'string' && v[k] && (v[k] as string).length <= 400) out[k] = v[k] as string
+  for (const k of ['line', 'column'] as const) if (Number.isInteger(v[k]) && (v[k] as number) >= 0) out[k] = v[k] as number
+  return Object.keys(out).length ? out : undefined
+}
+
 const asText = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : JSON.stringify(v))
 
 /** A reply as an agent may have written it: an object with some name for its text and its author, or a bare string. */
@@ -259,7 +271,7 @@ export function normalizeNote(n: unknown): StudioNote | null {
   if (n.status === 'resolved' && !replies.some((m) => m.from === 'agent')) replies.push({ from: 'agent', text: '', at: '' })
   const a = n.anchor
   const anchor = isObj(a) && a.on === 'param' && typeof a.key === 'string' ? { on: 'param' as const, key: a.key }
-    : isObj(a) && a.on === 'artboard' && typeof a.x === 'number' && typeof a.y === 'number' ? { on: 'artboard' as const, x: Math.min(1, Math.max(0, a.x)), y: Math.min(1, Math.max(0, a.y)), ...(typeof a.target === 'string' ? { target: a.target } : {}) }
+    : isObj(a) && a.on === 'artboard' && typeof a.x === 'number' && typeof a.y === 'number' ? { on: 'artboard' as const, x: Math.min(1, Math.max(0, a.x)), y: Math.min(1, Math.max(0, a.y)), ...(typeof a.target === 'string' ? { target: a.target } : {}), ...(cleanSource(a.source) ? { source: cleanSource(a.source) } : {}) }
     : isObj(a) && a.on === 'canvas' && Number.isFinite(a.x) && Number.isFinite(a.y) ? { on: 'canvas' as const, x: Math.min(CANVAS_REACH, Math.max(-CANVAS_REACH, a.x as number)), y: Math.min(CANVAS_REACH, Math.max(-CANVAS_REACH, a.y as number)) }
     : undefined
   const { resolution: _legacy, ...rest } = n

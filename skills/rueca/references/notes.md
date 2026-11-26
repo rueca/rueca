@@ -138,7 +138,9 @@ own code, its CSS or component props. Write them there, and update the schema de
 ## A comment: fix what they saw
 
 `text` is what they noticed. `anchor` says where: `{ on: 'artboard', x, y }` as 0–1 of the artboard
-(plus `target` when the tool names what's under the pin), `{ on: 'canvas', x, y }` for a spot on the
+(plus `target` when the tool names what's under the pin, and `source` when it could tell where that
+thing lives in the code: `{ component, file, line, column, selector }`, any of them missing; start
+there instead of searching), `{ on: 'canvas', x, y }` for a spot on the
 stage around the artboard (same units, so outside 0–1: `x: -0.2` is a fifth of its width to its left,
 often about framing, spacing or the artboard as a whole), or `{ on: 'param', key }` for a knob.
 `image` sits next to the note: look at it first. The clock was paused at `t` while they wrote, so the

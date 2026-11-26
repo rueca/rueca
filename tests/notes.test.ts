@@ -110,6 +110,9 @@ describe('normalizeNote', () => {
     expect(normalizeNote({ id: 'a', kind: 'comment', status: 'done', snapshot: snap })?.status).toBe('done')
     expect(normalizeNote({ id: 'a', kind: 'comment', status: 'open', snapshot: snap, anchor: { on: 'canvas', x: -0.25, y: 1.4 } })?.anchor).toEqual({ on: 'canvas', x: -0.25, y: 1.4 })
     expect(normalizeNote({ id: 'a', kind: 'comment', status: 'open', snapshot: snap, anchor: { on: 'artboard', x: 1.4, y: 0.5 } })?.anchor).toEqual({ on: 'artboard', x: 1, y: 0.5 })
+    // where the pinned thing lives in the code rides along; anything else in it does not
+    expect(normalizeNote({ id: 'a', kind: 'comment', status: 'open', snapshot: snap, anchor: { on: 'artboard', x: 0.5, y: 0.5, target: 'pay.cta', source: { component: 'Pay', file: 'src/Pay.tsx', line: 12, nope: true } } })?.anchor)
+      .toEqual({ on: 'artboard', x: 0.5, y: 0.5, target: 'pay.cta', source: { component: 'Pay', file: 'src/Pay.tsx', line: 12 } })
   })
 })
 

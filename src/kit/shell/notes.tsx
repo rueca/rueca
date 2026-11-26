@@ -1,15 +1,21 @@
 /* Notes: point, note, batch, send. A note is pinned to a thing on the canvas (anything with data-layer) and records
-   the state it was written on (values, screen, time). Notes queue up as drafts and go to the agent as one batch,
-   through the same notes server and files as before (.rueca/notes). With no server they leave as a prompt. */
+   the state it was written on (values, screen, time) and, in a React dev build, where that thing lives in the code.
+   Notes queue up as drafts and go to the agent as one batch, through the same notes server and files as before
+   (.rueca/notes). With no server they leave as a prompt.
+
+   A client has no server and no account. Their comments ride back to the designer inside a link (`&notes=`), and
+   land as drafts: the designer reads them, edits or removes them, and decides what the agent gets. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Send, Sparkle } from 'lucide-react'
 import type { AnyParams } from '../core/params'
 import { copyText } from '../core/io'
-import { captureSnapshot, findNotesEndpoint, formatNotePrompt, noteTurn, refreshNotes, sendNote, setNoteStatus, watchNotes, type NoteMessage, type StudioNote, type StudioSnapshot } from '../core/notes'
+import { captureSnapshot, findNotesEndpoint, formatNotePrompt, noteTurn, refreshNotes, sendNote, setNoteStatus, watchNotes, type NoteMessage, type NoteSource, type StudioNote, type StudioSnapshot } from '../core/notes'
+import { locateElement, sourceLabel } from './locate'
+import { packComments, unpackComments } from './link-notes'
 import { LAYOUT_EVENT, shellToast, useShellRoot } from './Shell'
 import { PanelHead, Crumb } from './rows'
 
-export interface Draft { id: string; text: string; target: string; x: number; y: number; snapshot: StudioSnapshot; from?: 'client' }
+export interface Draft { id: string; text: string; target: string; x: number; y: number; snapshot: StudioSnapshot; from?: 'client'; source?: NoteSource }
 export interface NoteView {
   key: string
   n: number
@@ -20,11 +26,14 @@ export interface NoteView {
   from?: 'client'
   replies: NoteMessage[]
   snapshot: StudioSnapshot
+  source?: NoteSource
   sentId?: string
 }
 
 export function useNoteQueue(params: AnyParams, clock?: { time(): number }) {
-  const [drafts, setDrafts] = useState<Draft[]>([])
+  const key = `studio:${params.id}:drafts`
+  const [drafts, setDrafts] = useState<Draft[]>(() => { try { const d = JSON.parse(localStorage.getItem(key) ?? '[]'); return Array.isArray(d) ? d.filter((x) => x && typeof x.text === 'string' && x.text.trim()) : [] } catch { return [] } })
+  useEffect(() => { try { drafts.length ? localStorage.setItem(key, JSON.stringify(drafts)) : localStorage.removeItem(key) } catch { /* private mode: drafts last for the visit */ } }, [drafts, key])
   const [sent, setSent] = useState<StudioNote[]>([])
   const [online, setOnline] = useState(false)
   useEffect(() => {
@@ -34,12 +43,40 @@ export function useNoteQueue(params: AnyParams, clock?: { time(): number }) {
     return () => { live = false; off() }
   }, [params])
 
+  /* a link that carries a client's comments: take them in as drafts, then clean the address */
+  useEffect(() => {
+    const take = () => {
+      const { comments: got, url } = unpackComments(location.href)
+      if (url !== location.href) history.replaceState(null, '', url)
+      if (!got.length) return
+      const snapshot = captureSnapshot({ params, clock })
+      setDrafts((d) => [...d, ...got.filter((c) => !d.some((x) => x.from === 'client' && x.target === c.t && x.text === c.s))
+        .map((c, i): Draft => ({ id: `client-${Date.now().toString(36)}-${i}`, text: c.s, target: c.t, x: c.x, y: c.y, from: 'client', snapshot }))])
+      shellToast(`${got.length} ${got.length === 1 ? 'comment' : 'comments'} from your client, added as drafts`)
+    }
+    take()
+    window.addEventListener('hashchange', take)
+    return () => window.removeEventListener('hashchange', take)
+  }, [params, clock])
+
+  /* where each drafted note's target lives in the code: looked up once, in the background */
+  const tried = useRef(new Set<string>())
+  useEffect(() => {
+    for (const d of drafts) {
+      if (d.source || tried.current.has(d.id)) continue
+      const el = document.querySelector(`.rk-canvas [data-layer="${CSS.escape(d.target)}"]`)
+      if (!el) continue
+      tried.current.add(d.id)
+      locateElement(el).then((source) => { if (source) setDrafts((all) => all.map((x) => (x.id === d.id ? { ...x, source } : x))) })
+    }
+  }, [drafts])
+
   const notes = useMemo<NoteView[]>(() => {
     const old = [...sent].sort((a, b) => a.snapshot.at.localeCompare(b.snapshot.at)).map((n): Omit<NoteView, 'n'> => ({
-      key: n.id, sentId: n.id, text: n.text ?? '', target: n.anchor?.on === 'artboard' ? n.anchor.target : undefined, replies: n.replies, snapshot: n.snapshot,
+      key: n.id, sentId: n.id, text: n.text ?? '', target: n.anchor?.on === 'artboard' ? n.anchor.target : undefined, source: n.anchor?.on === 'artboard' ? n.anchor.source : undefined, replies: n.replies, snapshot: n.snapshot,
       status: n.status === 'done' ? 'done' : noteTurn(n) === 'person' ? 'answered' : 'sent',
     }))
-    const fresh = drafts.map((d): Omit<NoteView, 'n'> => ({ key: d.id, text: d.text, target: d.target, status: 'draft', from: d.from, replies: [], snapshot: d.snapshot }))
+    const fresh = drafts.map((d): Omit<NoteView, 'n'> => ({ key: d.id, text: d.text, target: d.target, status: 'draft', from: d.from, source: d.source, replies: [], snapshot: d.snapshot }))
     return [...old, ...fresh].map((v, i) => ({ ...v, n: i + 1 }))
   }, [sent, drafts])
 
@@ -55,20 +92,27 @@ export function useNoteQueue(params: AnyParams, clock?: { time(): number }) {
   const ready = drafts.filter((d) => d.text.trim())
   const send = useCallback(async () => {
     if (!ready.length) return
-    const inputs = ready.map((d) => ({ kind: 'comment' as const, text: d.from === 'client' ? `(from the client) ${d.text}` : d.text, anchor: { on: 'artboard' as const, x: d.x, y: d.y, target: d.target }, snapshot: d.snapshot }))
+    const inputs = ready.map((d) => ({ kind: 'comment' as const, text: d.from === 'client' ? `(from the client) ${d.text}` : d.text, anchor: { on: 'artboard' as const, x: d.x, y: d.y, target: d.target, ...(d.source ? { source: d.source } : {}) }, snapshot: d.snapshot }))
     if (online) {
       try { for (const i of inputs) await sendNote(i) } catch { return shellToast('Couldn’t reach the notes server. Nothing was lost.') }
       refreshNotes()
       shellToast(`${inputs.length} ${inputs.length === 1 ? 'note' : 'notes'} sent to the agent`)
     } else {
-      const ok = await copyText(inputs.map((i, n) => `${n + 1}. On ${i.anchor.target}\n${formatNotePrompt(i)}`).join('\n'))
+      const where = (a: typeof inputs[number]['anchor']) => `${a.target}${a.source?.file ? ` (${a.source.file}${a.source.line != null ? `:${a.source.line}` : ''})` : ''}`
+      const ok = await copyText(inputs.map((i, n) => `${n + 1}. On ${where(i.anchor)}\n${formatNotePrompt(i)}`).join('\n'))
       shellToast(ok ? 'Copied as a prompt: paste it to your agent' : 'Couldn’t copy. Is the page focused?')
       if (!ok) return
     }
     setDrafts((d) => d.filter((x) => !ready.includes(x)))
   }, [ready, online])
 
-  return { notes, drafts, add, write, drop, close, send, ready: ready.length, online, agentBusy: sent.some((n) => noteTurn(n) === 'agent'), open: notes.filter((n) => n.status !== 'done').length }
+  /** the client's comments packed into a link for the designer. It opens the tool, not the client view */
+  const mine = drafts.filter((d) => d.from === 'client' && d.text.trim())
+  const clientLink = useCallback(() => {
+    return packComments(params.shareURL(), mine.map((d) => ({ t: d.target, x: d.x, y: d.y, s: d.text })))
+  }, [mine, params])
+
+  return { notes, drafts, add, write, drop, close, send, clientLink, clientCount: mine.length, ready: ready.length, online, agentBusy: sent.some((n) => noteTurn(n) === 'agent'), open: notes.filter((n) => n.status !== 'done').length }
 }
 export type NoteQueue = ReturnType<typeof useNoteQueue>
 
@@ -102,8 +146,10 @@ export function NotesPanel({ queue, labelFor, active, onOpen, editing, onEdit }:
                 {n.target && <span>{labelFor(n.target)}</span>}
                 {n.snapshot.t !== undefined && <span className="rk-tag rk-mono">{(n.snapshot.t / 1000).toFixed(2)}s</span>}
                 {Object.keys(n.snapshot.changed).length > 0 && <span className="rk-tag rk-mono">{Object.keys(n.snapshot.changed).length} changed</span>}
+                {sourceLabel(n.source) && <span className="rk-tag rk-mono" title={n.source?.file ? `${n.source.file}${n.source.line != null ? `:${n.source.line}` : ''}` : undefined}>{sourceLabel(n.source)}</span>}
                 {n.status === 'sent' && <span>Sent</span>}
               </div>
+              {n.status === 'draft' && n.text && editing !== n.key && <div className="rk-meta"><button className="rk-link" onClick={() => onEdit(n.key)}>Edit</button><button className="rk-link" onClick={() => queue.drop(n.key)}>Remove</button></div>}
               {n.replies.map((r, i) => (
                 <div className="rk-reply" key={i}><b>{r.from === 'agent' ? <><Sparkle className="rk-i" />Agent</> : 'You'}</b>{r.text}</div>
               ))}
@@ -151,12 +197,12 @@ export function Pins({ notes, active, onPick }: { notes: NoteView[]; active: str
 }
 
 /** A small box at the click, for writing a note without the Notes tab (the client view). */
-export function Composer({ at, placeholder = 'Leave a comment', onDone }: { at: { x: number; y: number }; placeholder?: string; onDone: (text: string | null) => void }) {
+export function Composer({ at, initial = '', placeholder = 'Leave a comment', onDone }: { at: { x: number; y: number }; initial?: string; placeholder?: string; onDone: (text: string | null) => void }) {
   const done = useRef(false)
   const finish = (text: string | null) => { if (done.current) return; done.current = true; onDone(text && text.trim() ? text.trim() : null) }
   return (
     <div className="rk-pop rk-cmp" style={{ left: at.x, top: at.y }}>
-      <textarea rows={2} autoFocus placeholder={placeholder} onBlur={(e) => finish(e.currentTarget.value)}
+      <textarea rows={2} autoFocus defaultValue={initial} placeholder={placeholder} onBlur={(e) => finish(e.currentTarget.value)}
         onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish(e.currentTarget.value) } if (e.key === 'Escape') finish(null) }} />
     </div>
   )

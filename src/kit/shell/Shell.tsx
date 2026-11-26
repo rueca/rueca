@@ -45,6 +45,8 @@ export interface ShellProps {
   /** both columns closed: what a client sees */
   present: boolean
   onPresent: (on: boolean) => void
+  /** the client's one action (send their comments): the only filled button in the present view */
+  clientAction?: { label: string; onSelect: () => void }
   /** a client link can't leave the present view */
   locked?: boolean
   /** everything reachable from ⌘K */
@@ -169,7 +171,8 @@ export function Shell(p: ShellProps) {
           <div className="rk-client">
             <div className="rk-cname"><i className="rk-mark" />{p.name}</div>
             {!p.locked && <button className="rk-exit" onClick={() => p.onPresent(false)}>Exit preview <kbd className="rk-kbd">Esc</kbd></button>}
-            {tools.length > 0 && <div className="rk-cbar">{tools.map((t) => <button key={t.id} aria-pressed={t.id === p.tool} onClick={() => p.onTool(t.id === p.tool ? p.tools[0].id : t.id)}>{t.icon}{t.label}</button>)}</div>}
+            {(tools.length > 0 || p.clientAction) && <div className="rk-cbar">{tools.map((t) => <button key={t.id} aria-pressed={t.id === p.tool} onClick={() => p.onTool(t.id === p.tool ? p.tools[0].id : t.id)}>{t.icon}{t.label}</button>)}
+              {p.clientAction && <button className="rk-primary" onClick={p.clientAction.onSelect}>{p.clientAction.label}</button>}</div>}
           </div>
 
           {palette && <Palette commands={commands} onClose={() => setPalette(false)} />}

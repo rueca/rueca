@@ -83,7 +83,7 @@ export default function Checkout() {
   const [flow, setFlow] = useState(false)
   const [noteOn, setNoteOn] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
-  const [composer, setComposer] = useState<{ id: string; x: number; y: number } | null>(null)
+  const [composer, setComposer] = useState<{ id: string; x: number; y: number; text?: string } | null>(null)
   const proto = useRef<HTMLDivElement>(null)
   const queue = useNoteQueue(params, clock)
   useHistoryHotkeys(params)
@@ -132,6 +132,15 @@ export default function Checkout() {
     if (s) setScreen(s.id)
     setFlow(false); setNoteOn(n.key); if (!client) setMode('notes')
   }
+  /* the client's side of the loop: their comments leave as a link, no account and no server */
+  const sendToDesigner = async () => {
+    const url = queue.clientLink()
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try { await navigator.share({ title: 'Comments on Checkout', url }); return } catch (e) { if ((e as Error)?.name === 'AbortError') return }
+    }
+    shellToast((await copyText(url)) ? 'Link copied. Send it to your designer.' : 'Couldn’t copy. Is the page focused?')
+  }
+  const mine = queue.notes.filter((n) => n.status === 'draft' && n.from === 'client')
   const labelFor = (target: string) => `${screenOf(target)?.name ?? ''} · ${LAYERS[target]?.name ?? target}`
   const copyLink = async (url: string, what: string) => shellToast((await copyText(url)) ? `${what} copied` : 'Couldn’t copy. Is the page focused?')
 
@@ -185,6 +194,7 @@ export default function Checkout() {
       present={client}
       onPresent={(on) => { setClient(on); setTool('select'); setSel(null) }}
       locked={forced}
+      clientAction={client && queue.clientCount ? { label: `Send ${queue.clientCount} ${queue.clientCount === 1 ? 'comment' : 'comments'}`, onSelect: sendToDesigner } : undefined}
       commands={[
         ...SCREENS.map((s) => ({ label: `Go to ${s.name}`, run: () => { setScreen(s.id); setSel(null); setFlow(false) } })),
         { label: 'Show the whole flow', run: () => { setFlow(true); if (mode === 'motion') setMode('tweak') } },
@@ -194,8 +204,10 @@ export default function Checkout() {
       ]}
       onEscape={() => { if (selected) { setSel(null); return true } if (showFlow) { setFlow(false); return true } }}
       overlay={<>
-        {(tool === 'comment' || (!client && mode === 'notes')) && <Pins notes={queue.notes.filter((n) => n.status !== 'done')} active={noteOn} onPick={openNote} />}
-        {composer && <Composer at={composer} onDone={(text) => { if (text) { queue.write(composer.id, text); shellToast('Comment added for the designer') } else queue.drop(composer.id); setComposer(null) }} />}
+        {client
+          ? <Pins notes={mine} active={composer?.id ?? null} onPick={(n) => { const b = document.querySelector<HTMLElement>(`.rk-canvas [data-layer="${n.target}"]`)?.getBoundingClientRect(), c = document.querySelector('.rk-canvas')!.getBoundingClientRect(); setComposer({ id: n.key, text: n.text, x: Math.min((b?.right ?? c.left) - c.left + 28, c.width - 264), y: (b?.top ?? c.top) - c.top }) }} />
+          : (tool === 'comment' || mode === 'notes') && <Pins notes={queue.notes.filter((n) => n.status !== 'done')} active={noteOn} onPick={openNote} />}
+        {composer && <Composer key={composer.id} at={composer} initial={composer.text} onDone={(text) => { if (text) queue.write(composer.id, text); else queue.drop(composer.id); setComposer(null) }} />}
       </>}
       onCanvasClick={(e, at) => {
         const t = e.target as HTMLElement
@@ -204,7 +216,7 @@ export default function Checkout() {
         if (tool === 'comment' && layer) {
           const r = t.closest<HTMLElement>('[data-layer]')!.getBoundingClientRect()
           const id = queue.add(layer, { x: +((e.clientX - r.left) / r.width).toFixed(3), y: +((e.clientY - r.top) / r.height).toFixed(3) }, client ? 'client' : undefined)
-          if (client) return setComposer({ id, x: at.x + 16, y: at.y - 12 })
+          if (client) return setComposer({ id, x: Math.min(at.x + 16, e.currentTarget.clientWidth - 264), y: at.y - 12 })
           setMode('notes'); setNoteOn(id); setEditing(id); setTool('select')
           return
         }
