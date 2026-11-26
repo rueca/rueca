@@ -851,6 +851,16 @@
           "target": "@components/studio/shell/Controls.tsx"
         },
         {
+          "path": "src/kit/shell/flow.ts",
+          "type": "registry:lib",
+          "target": "@components/studio/shell/flow.ts"
+        },
+        {
+          "path": "src/kit/shell/FlowWires.tsx",
+          "type": "registry:component",
+          "target": "@components/studio/shell/FlowWires.tsx"
+        },
+        {
           "path": "src/kit/shell/index.ts",
           "type": "registry:lib",
           "target": "@components/studio/shell/index.ts"

@@ -95,13 +95,14 @@ export function SliderRow({ label, hint, changed, value, min, max, step = 1, uni
 export interface Choice<T extends string = string> { value: T; label: string; hint?: string; swatch?: string; icon?: ComponentType<{ size?: number; strokeWidth?: number }> }
 
 interface ChoiceRowProps<T extends string> extends RowBase { value: T; options: Choice<T>[]; onChange: (v: T) => void }
+/** `bare`: the section's title already says what this is, so the choices take the whole row */
 
 /** Up to four choices: all of them visible, one sliding highlight. */
-export function SegRow<T extends string>({ label, hint, changed, value, options, onChange }: ChoiceRowProps<T>) {
+export function SegRow<T extends string>({ label, hint, changed, value, options, onChange, bare }: ChoiceRowProps<T> & { bare?: boolean }) {
   const i = Math.max(0, options.findIndex((o) => o.value === value))
   return (
-    <div className="rk-row rk-seg" title={hint} data-changed={changed || undefined}>
-      <span className="rk-lab">{label}</span>
+    <div className={bare ? 'rk-row rk-seg rk-bare' : 'rk-row rk-seg'} title={hint} data-changed={changed || undefined}>
+      {!bare && <span className="rk-lab">{label}</span>}
       <div className="rk-segc" role="radiogroup" aria-label={label} style={{ '--n': options.length, '--i': i } as CSSProperties}>
         <i className="rk-hl" />
         {options.map((o) => <button key={o.value} role="radio" aria-checked={o.value === value} title={o.hint} onClick={() => onChange(o.value)}>{o.label}</button>)}
@@ -127,7 +128,7 @@ export function SelectRow<T extends string>({ label, hint, changed, value, optio
   return (
     <label className="rk-row" title={hint} data-changed={changed || undefined}>
       <span className="rk-lab">{label}</span>
-      <select className="rk-select" value={value} onChange={(e) => onChange(e.currentTarget.value as T)}>
+      <select className="rk-select" aria-label={label} value={value} onChange={(e) => onChange(e.currentTarget.value as T)}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </label>
@@ -150,7 +151,7 @@ export function TilesRow<T extends string>({ label, value, options, onChange }: 
 
 export function ToggleRow({ label, hint, changed, value, onChange }: RowBase & { value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button className="rk-row rk-toggle" role="switch" aria-checked={value} title={hint} data-changed={changed || undefined} onClick={() => onChange(!value)}>
+    <button className="rk-row rk-toggle" role="switch" aria-checked={value} aria-label={label} title={hint} data-changed={changed || undefined} onClick={() => onChange(!value)}>
       <span className="rk-lab">{label}</span><i className="rk-tog" />
     </button>
   )
@@ -160,7 +161,7 @@ export function TextRow({ label, hint, changed, value, placeholder, onChange, on
   return (
     <label className="rk-row rk-text" title={hint} data-changed={changed || undefined}>
       <span className="rk-lab">{label}</span>
-      <input value={value} placeholder={placeholder} onChange={(e) => onChange(e.currentTarget.value)} onBlur={onCommit}
+      <input aria-label={label} value={value} placeholder={placeholder} onChange={(e) => onChange(e.currentTarget.value)} onBlur={onCommit}
         onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }} />
     </label>
   )

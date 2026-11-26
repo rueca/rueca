@@ -11,7 +11,7 @@
    to offer goes in the file menu, the share menu, the zoom menu or the palette (⌘K). */
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Menu } from '@base-ui/react/menu'
-import { ChevronDown, PanelLeft, PanelLeftClose, Play } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, PanelLeft, PanelLeftClose, Play } from 'lucide-react'
 import '@fontsource-variable/geist-mono'
 import './shell.css'
 import { useHotkeys } from '../core/hotkeys'
@@ -45,6 +45,8 @@ export interface ShellProps {
   /** both columns closed: what a client sees */
   present: boolean
   onPresent: (on: boolean) => void
+  /** stepping through a flow in the present view: where you are, and the way back and forward (also ← →) */
+  clientNav?: { label: string; onPrev?: () => void; onNext?: () => void }
   /** the client's one action (send their comments): the only filled button in the present view */
   clientAction?: { label: string; onSelect: () => void }
   /** a client link can't leave the present view */
@@ -108,8 +110,7 @@ export function Shell(p: ShellProps) {
       const w = f.offsetWidth, h = f.offsetHeight
       if (!w || !h) return
       const z = Math.min(1, Math.max(0.1, Math.min((c.clientWidth - 72) / w, (c.clientHeight - 132) / h)))
-      f.style.setProperty('--z', String(z))
-      setZoom(z)
+      setZoom(z) // the scale is applied from state below, so the picture can never disagree with the number
       window.dispatchEvent(new Event(LAYOUT_EVENT))
     }
     const ro = new ResizeObserver(run)
@@ -124,8 +125,10 @@ export function Shell(p: ShellProps) {
     'mod+\\': { run: () => !p.locked && p.onPresent(!p.present), label: 'Present', group: 'View' },
     esc: { run: () => { if (palette) return setPalette(false); if (p.tool !== p.tools[0].id) return p.onTool(p.tools[0].id); if (p.onEscape?.()) return; if (p.present && !p.locked) p.onPresent(false) }, label: 'Back out one step', group: 'View' },
   }
+  if (p.present && p.clientNav?.onNext) hotkeys.arrowright = { run: p.clientNav.onNext, label: 'Next screen', group: 'Present' }
+  if (p.present && p.clientNav?.onPrev) hotkeys.arrowleft = { run: p.clientNav.onPrev, label: 'Previous screen', group: 'Present' }
   for (const t of tools) if (t.hotkey) hotkeys[t.hotkey] = { run: () => p.onTool(t.id), label: t.label, group: 'Tools' }
-  useHotkeys(hotkeys, [palette, p.tool, p.present, p.locked, tools.map((t) => t.id).join()])
+  useHotkeys(hotkeys, [palette, p.tool, p.present, p.locked, tools.map((t) => t.id).join(), !!p.clientNav?.onNext, !!p.clientNav?.onPrev])
 
   const commands = useMemo<ShellCommand[]>(() => [
     ...p.modes.map((m) => ({ label: m.label, run: () => p.onMode(m.id) })),
@@ -155,7 +158,7 @@ export function Shell(p: ShellProps) {
           const b = e.currentTarget.getBoundingClientRect()
           p.onCanvasClick?.(e, { x: e.clientX - b.left, y: e.clientY - b.top })
         }}>
-          <div className="rk-flow" ref={fit}>{p.children}</div>
+          <div className="rk-flow" ref={fit} style={{ '--z': zoom } as CSSProperties}>{p.children}</div>
           {p.overlay}
           <div className="rk-fallback"><button className="rk-ib" title="Show sidebar" aria-label="Show sidebar" onClick={() => setLeftOpen(true)}><PanelLeft className="rk-i" /></button></div>
 
@@ -171,7 +174,9 @@ export function Shell(p: ShellProps) {
           <div className="rk-client">
             <div className="rk-cname"><i className="rk-mark" />{p.name}</div>
             {!p.locked && <button className="rk-exit" onClick={() => p.onPresent(false)}>Exit preview <kbd className="rk-kbd">Esc</kbd></button>}
-            {(tools.length > 0 || p.clientAction) && <div className="rk-cbar">{tools.map((t) => <button key={t.id} aria-pressed={t.id === p.tool} onClick={() => p.onTool(t.id === p.tool ? p.tools[0].id : t.id)}>{t.icon}{t.label}</button>)}
+            {(tools.length > 0 || p.clientAction || p.clientNav) && <div className="rk-cbar">
+              {p.clientNav && <div className="rk-step"><button aria-label="Previous screen" disabled={!p.clientNav.onPrev} onClick={p.clientNav.onPrev}><ChevronLeft className="rk-i" /></button><span>{p.clientNav.label}</span><button aria-label="Next screen" disabled={!p.clientNav.onNext} onClick={p.clientNav.onNext}><ChevronRight className="rk-i" /></button><i className="rk-dv" /></div>}
+              {tools.map((t) => <button key={t.id} aria-pressed={t.id === p.tool} onClick={() => p.onTool(t.id === p.tool ? p.tools[0].id : t.id)}>{t.icon}{t.label}</button>)}
               {p.clientAction && <button className="rk-primary" onClick={p.clientAction.onSelect}>{p.clientAction.label}</button>}</div>}
           </div>
 

@@ -64,3 +64,22 @@
 .rk[data-tool=select] .ck-cta:active,.rk[data-present] .ck-cta:active{transform:scale(var(--press,.97))}
 :where(.ck button){font:inherit;border:0;cursor:default}
 .rk[data-theme=dark] .ck-device{box-shadow:0 0 0 1px rgba(255,255,255,.12),0 18px 44px rgba(0,0,0,.5)}
+
+/* flow map: screens on a grid (columns are steps from the start), wires in the gaps */
+.ck{position:relative}
+.ck[data-flow]{display:grid;column-gap:112px;row-gap:96px;align-items:start;justify-items:start}
+.ck-dlabel i{font-style:normal;font-weight:450;color:var(--fg-3);margin-left:8px}
+/* the screen being left, held over the one arriving while they trade places */
+.ck:not([data-flow]) .ck-dwrap[data-ghost]{display:flex;position:absolute;left:0;top:0;z-index:2;pointer-events:none}
+.ck:not([data-flow]) .ck-dwrap[data-ghost] .ck-device{display:flex;background:transparent;box-shadow:none;border-color:transparent}
+.ck-dwrap[data-ghost] .ck-status,.ck-dwrap[data-ghost] .ck-bar{visibility:hidden}
+/* small things you tap */
+.ck-hdr{position:relative}
+.ck-back{display:grid;place-items:center;width:1.9em;height:1.9em;margin:0 .5em 0 -.45em;border-radius:50%;align-self:center;color:var(--app-fg)}
+.ck-back .ck-i{width:1.25em;height:1.25em;stroke-width:2.25}
+.ck-hdr h1{flex:1}
+.ck-no .ck-ok{background:var(--app-card);color:var(--app-fg)}
+.rk[data-present] .ck [data-go],.rk[data-present] .ck [data-hot]{cursor:pointer}
+.ck[data-flash] [data-go],.ck[data-flash] [data-hot]{animation:ck-flash .7s ease-out}
+@keyframes ck-flash{0%,60%{box-shadow:0 0 0 2px var(--sel),0 0 0 6px color-mix(in srgb,var(--sel) 22%,transparent)}100%{box-shadow:0 0 0 2px transparent,0 0 0 6px transparent}}
+.ck[data-flow] .ck-device *{pointer-events:none}

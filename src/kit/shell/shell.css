@@ -165,7 +165,7 @@
 .rk-dock{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;height:40px;padding:0 4px;border-radius:12px;background:var(--panel);box-shadow:0 0 0 .5px var(--line),var(--shadow);z-index:5}
 .rk-dock .rk-ib{width:32px;height:32px;border-radius:8px}
 .rk-dock .rk-ib[aria-pressed=true]{background:var(--ink);color:var(--on-ink)}
-.rk-dock .rk-dv{width:1px;height:18px;background:var(--line);margin:0 4px}
+.rk-dv{width:1px;height:18px;background:var(--line);margin:0 4px;flex:none}
 .rk-dock .rk-kb{height:32px;padding:0 8px;border-radius:8px;color:var(--fg-3)}.rk-dock .rk-kb:hover{background:var(--ctl);color:var(--fg)}
 .rk-zoom{position:absolute;right:10px;bottom:14px;height:28px;padding:0 8px;border-radius:7px;color:var(--fg-2);display:flex;align-items:center;gap:4px;z-index:5}
 .rk-zoom:hover{background:var(--ctl)}.rk-zoom .rk-i{width:12px;height:12px}
@@ -234,3 +234,15 @@ button.rk-crumb:hover{color:var(--fg)}
 .rk-client .rk-cbar .rk-primary{background:var(--ink);color:var(--on-ink);margin-left:2px}
 .rk-client .rk-cbar .rk-primary:hover{background:var(--ink);color:var(--on-ink);opacity:.88}
 .rk-note .rk-meta .rk-link{margin-right:4px}
+/* flow map wires: drawn in the map's own units, sized to stay constant on screen */
+.rk-wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.rk-wire path{fill:none;stroke:var(--fg-3);stroke-linecap:round;stroke-linejoin:round}
+.rk-wire circle{fill:var(--fg-3)}
+.rk-wire text{fill:var(--fg-2);stroke:var(--canvas);paint-order:stroke;stroke-linejoin:round;text-anchor:middle;font-weight:500}
+.rk-client .rk-cbar .rk-step{display:flex;align-items:center;gap:2px;padding:0 4px 0 0;color:var(--fg-2)}
+.rk-client .rk-cbar .rk-step button{width:32px;padding:0;justify-content:center}
+.rk-client .rk-cbar .rk-step button:disabled{opacity:.35;pointer-events:none}
+.rk-client .rk-cbar .rk-step span{min-width:64px;text-align:center;font-weight:550;color:var(--fg)}
+.rk-row.rk-seg.rk-bare{padding:2px}
+.rk-row.rk-seg.rk-bare .rk-segc{flex:1}
+.rk-row.rk-seg.rk-bare .rk-segc button{min-width:0}
