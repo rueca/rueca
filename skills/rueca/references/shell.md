@@ -1,0 +1,126 @@
+# The shell: what goes where
+
+Everything imports from `@/components/studio/shell`. The starter uses all of it; this page is for the cases it
+doesn't show.
+
+## Where a thing belongs
+
+Ask in this order. The first yes is its home, and it has no second one.
+
+| Is it… | It goes in | How |
+|---|---|---|
+| a place to go (a screen, a state, a section) | the left column | `<NavSection>` + `<NavItem>` in `nav` |
+| a value of the selected piece, or of the screen | the right column, Tweak | a line in a schema, drawn by `<Controls>` |
+| about how things move | the right column, Motion; its timeline docks below | a schema line; `dock: <MotionDock>` on that mode |
+| feedback | the right column, Notes | `useNotes` gives the panel |
+| a way to point at the canvas | the dock | `tools` (seven at most, each with a `hotkey`) |
+| about sending the work to someone | the Share menu | `shareMenu` |
+| about the file (undo, reset, import) | the menu behind the name | `fileMenu` |
+| about how the canvas is viewed (the map, a grid) | the zoom menu, bottom right | `viewMenu` |
+| anything else, and everything above again | the palette, `⌘K` | `commands` |
+
+If it fits none, it probably doesn't belong in the tool. Don't invent a region for it.
+
+Tests the finished tool should pass:
+
+- At rest, the only thing floating over the canvas is the dock.
+- With nothing selected, the right column shows the screen's own rows, never an empty panel and never view settings.
+- A menu opens no further menu. One level.
+- No action appears twice on screen.
+- Share is the only filled button. In the present view it is "Send N comments" instead.
+- Every icon-only button has a label (the kit's `IconButton` takes one) and every row a `hint`.
+
+## Shell props the starter doesn't use
+
+```tsx
+<Shell
+  selected={id}            // a data-layer id: the shell outlines it; the artifact needn't know about selection
+  presence={…}             // beside ▶ and Share: who is here. <Presence agentBusy /> draws the agent
+  locked                   // a client link on a phone: no way out of the present view (useClientMode's `forced`)
+  onEscape={() => handled} // Esc, after the shell's own steps: clear your selection, return true if you did
+/>
+```
+
+A mode is `{ id, label, badge?, panel, dock? }`. `dock` shows under the canvas only while that mode is on.
+Switching modes swaps what is inside a region; it never adds or moves one.
+
+`shellToast('Link copied')` raises the one-line message above the dock. Use it for the result of an action, in
+the person's words.
+
+## Rows beyond the starter
+
+`<Controls params folders also reset />` draws schema folders as sections. `reset={false}` leaves the reset off the
+sections, for a store whose defaults mean nothing to the person (one item of a list). `also={(key, value) => ({ other: … })}` sets
+a second value with the first (a preset that also moves a duration).
+
+When a row isn't a schema line (it edits one entry of a map, like "how this screen arrives"), use the row
+components directly inside a `<Section title changed onReset>`:
+
+| Component | For |
+|---|---|
+| `SliderRow` | a number; with `min` and `max` it is a slider, without it scrubs by `step` |
+| `SegRow` | two or three choices; `bare` gives four the whole row when the section title already names them |
+| `SelectRow` | more choices: the platform's own menu |
+| `SwatchRow` | choices that are colours |
+| `TilesRow` | choices worth a picture and a line each (motion feels): give options an `icon` and a `hint` |
+| `ToggleRow`, `TextRow`, `ColorRow` | a switch, a field, a free colour |
+
+Each takes `label`, `hint`, `changed`, `value`, `onChange`; rows you drag also take `onCommit` (call the store's
+`commit` there, so a drag is one undo step).
+
+Other schema kinds (`p.spring`, `p.curve`, `p.gradient` …) have no row in this kit yet. Offer named choices with
+`p.select` instead: "Snappy / Smooth / Gentle" is easier to judge than three numbers.
+
+## Rows for the selected piece
+
+```tsx
+const item = useItemParams(params, 'over', selected, (id) => schemaFor(id), (id) => nameOf(id))
+{item && <Controls params={item} />}
+```
+
+`'over'` is a `p.data<Record<string, …>>({})` in the main schema. Only what differs from the piece's own defaults
+is stored there, so "changed" means changed from how it was built, and one undo covers a whole drag. Build
+`schemaFor(id)` with that piece's real values as defaults.
+
+## Flows and motion
+
+```tsx
+const flow = defineFlow({ start, screens: [{ id, name }], links: [{ from, on, to, label }] })
+const places = layoutFlow(flow)
+const player = useFlowPlayer({ flow, places, stage, screen, onScreen, clock, preview, arrive, pieces })
+<FlowStage ref={stage} flow={flow} places={places} current={screen} ghost={player.ghost} map={showMap}>
+  {(s) => <Screen id={s.id} />}
+</FlowStage>
+```
+
+- `links[].on` is the `data-layer` id of the trigger inside its screen, the same element that carries `data-go`.
+  The map's wire leaves from that element.
+- Screens are declared in the order of the main path. `defineFlow` sorts each screen's links by that order, so the
+  first one ahead is "next" (the stepper, the map's main row) and the rest are branches.
+- `arrive(to)` returns `{ kind, dur, stagger, dist, ease }` for a screen. `kind` is `'rise'` (its pieces arrive
+  one after another), `'push'` (screens slide, and slide back on the way back), `'fade'` or `'none'`. Return
+  different values per screen to give each its own (the checkout example keeps a map of screen → kind).
+- `pieces(screen)` lists a screen's `data-layer` ids in the order they should rise.
+- `preview` holds the current screen's arrival on `clock` so the Motion tab can scrub it. Give
+  `player.lanes` and `player.total` to `<MotionDock>`: the timeline is drawn from the same numbers that animate.
+- In the present view: `player.tap(e)` follows the trigger under a click, or flashes every trigger when the click
+  leads nowhere. `player.next`, `player.back` and `player.place` ("2 / 4") feed `clientNav`.
+
+A prototype with one screen and no flow still uses `FlowStage` with a single screen and no links; leave out the
+map toggle and `clientNav`.
+
+## Motion that isn't a screen change
+
+A component that animates itself (a button press, a menu opening, a loading state): put its timings in the schema
+and pass them as props or CSS variables. To let the person replay it, add a `key` that changes
+(`<Menu key={replay} />`) and a "Replay" command plus a hotkey (`R`). Add a Motion tab timeline only when you can
+drive the animation from `clock` (the Web Animations API with `pause()` and `currentTime`, as `screenTransition`
+does); a timeline that doesn't scrub the real thing is worse than none.
+
+## Not in this kit yet
+
+Say so in the handoff instead of improvising:
+
+- Pan and zoom on the canvas. The artifact is fitted to the space; a very large flow map gets small.
+- Wrapping a page that isn't built from React components in the project (another framework, a live site).
+- Export to image or video.

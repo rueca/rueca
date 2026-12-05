@@ -16,7 +16,7 @@
    server): `if (await handle(req, res)) return` before your own routes, and
    before any body parser (or it reads the body the parser already took).
    A static page with no server of its own: the standalone notes server
-   (skills/rueca/scripts/notes-server.mjs) runs this on its own port with
+   (standalone/notes/notes-server.mjs) runs this on its own port with
    `cors: 'local'`, so a page on another localhost port can reach it.
 
    Dev only. It writes into the project, so it guards the door:
@@ -125,6 +125,15 @@ export function isNote(n: unknown): boolean {
     (n.status === 'open' || n.status === 'done' || n.status === 'resolved') && isObj(n.snapshot) && typeof n.snapshot.tool === 'string' && isObj(n.snapshot.changed)
 }
 
+/** anchor.source: where the pinned thing lives in the code. Only these fields, only sane values. */
+function cleanSource(v: unknown): Record<string, string | number> | undefined {
+  if (!isObj(v)) return undefined
+  const out: Record<string, string | number> = {}
+  for (const k of ['component', 'file', 'selector']) if (typeof v[k] === 'string' && v[k] && (v[k] as string).length <= 400) out[k] = v[k] as string
+  for (const k of ['line', 'column']) if (Number.isInteger(v[k]) && (v[k] as number) >= 0) out[k] = v[k] as number
+  return Object.keys(out).length ? out : undefined
+}
+
 /** The note's shape, checked before anything touches the disk. Returns an error message, or null. */
 export function checkNote(b: unknown): string | null {
   if (!isObj(b)) return 'Expected a JSON object'
@@ -135,7 +144,7 @@ export function checkNote(b: unknown): string | null {
   if (b.anchor !== undefined) {
     const a = b.anchor
     const ok = isObj(a) && (
-      (a.on === 'artboard' && unit(a.x) && unit(a.y) && (a.target === undefined || (typeof a.target === 'string' && a.target.length <= 200))) ||
+      (a.on === 'artboard' && unit(a.x) && unit(a.y) && (a.target === undefined || (typeof a.target === 'string' && a.target.length <= 200)) && (a.source === undefined || isObj(a.source))) ||
       (a.on === 'canvas' && reach(a.x) && reach(a.y)) ||
       (a.on === 'param' && typeof a.key === 'string' && a.key.length > 0 && a.key.length <= 100))
     if (!ok) return 'anchor is not a valid artboard point, canvas point or param'
@@ -212,7 +221,7 @@ export function createNotesHandler(opts: NotesHandlerOptions = {}) {
     const a = b.anchor as Record<string, unknown> | undefined
     // only the fields this format defines: nothing extra rides along into the agent's files
     const anchor = !a ? undefined : a.on === 'param' ? { on: 'param', key: a.key } : a.on === 'canvas' ? { on: 'canvas', x: a.x, y: a.y }
-      : { on: 'artboard', x: a.x, y: a.y, ...(typeof a.target === 'string' ? { target: a.target } : {}) }
+      : { on: 'artboard', x: a.x, y: a.y, ...(typeof a.target === 'string' ? { target: a.target } : {}), ...(cleanSource(a.source) ? { source: cleanSource(a.source) } : {}) }
     let id = newId()
     await mkdir(dir, { recursive: true })
     // claim the name before writing anything under it (a clash only on a clock jump: try again)

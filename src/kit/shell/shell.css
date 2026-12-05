@@ -1,0 +1,272 @@
+/* Rueca shell: one docked shell, flush columns. Every class is rk- prefixed so a host app's CSS never meets it. */
+
+/* icons and numbers */
+.rk-i{width:16px;height:16px;flex:none}
+.rk-mono{font:450 11px/16px "Geist Mono Variable",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+
+/* ───────── tokens ───────── */
+.rk{
+  --rk-canvas:#f0f0ee;--rk-panel:#fbfbfa;--rk-line:rgba(0,0,0,.085);--rk-fg:#1b1b1a;--rk-fg-2:#62625f;--rk-fg-3:#9b9b96;
+  --rk-ctl:rgba(0,0,0,.045);--rk-ctl-h:rgba(0,0,0,.065);--rk-fill:rgba(0,0,0,.085);--rk-raised:#fff;--rk-ink:#1b1b1a;--rk-on-ink:#fff;
+  --rk-sel:#2d6bff;--rk-sel-t:rgba(45,107,255,.1);--rk-note:#e2511c;--rk-shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.1);
+}
+.rk[data-theme=dark]{
+  --rk-canvas:#111110;--rk-panel:#1a1a19;--rk-line:rgba(255,255,255,.085);--rk-fg:#ecece8;--rk-fg-2:#a1a19c;--rk-fg-3:#6c6c68;
+  --rk-ctl:rgba(255,255,255,.055);--rk-ctl-h:rgba(255,255,255,.08);--rk-fill:rgba(255,255,255,.11);--rk-raised:#333331;--rk-ink:#ecece8;--rk-on-ink:#161615;
+  --rk-sel:#5d8dff;--rk-sel-t:rgba(93,141,255,.16);--rk-note:#ff6a2c;--rk-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.5);
+}
+
+/* ───────── shell grid ───────── */
+.rk{height:100%;overflow:hidden;background:var(--rk-canvas);color:var(--rk-fg);display:grid;min-height:0;position:relative;font:450 12px/16px InterVariable,"Inter Variable",-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;grid-template:"left canvas right" 1fr "left bottom right" auto / 240px 1fr 264px}
+/* resets for the tool's own elements only. Nothing here reaches the artifact on the canvas (.rk-flow): it must look
+   the same when it is lifted out of the tool */
+:where(.rk *:not(.rk-flow *),.rk *:not(.rk-flow *)::before,.rk *:not(.rk-flow *)::after){box-sizing:border-box}
+:where(.rk button:not(.rk-flow *)){font:inherit;color:inherit;background:none;border:0;padding:0;cursor:default}
+:where(.rk input:not(.rk-flow *),.rk textarea:not(.rk-flow *),.rk select:not(.rk-flow *)){font:inherit;color:inherit}
+.rk[data-left=closed]{grid-template-columns:0 1fr 264px}
+.rk[data-left=closed] .rk-left{display:none}
+.rk:not([data-left=closed]) .rk-fallback{display:none}
+.rk-fallback{position:absolute;left:10px;top:10px;z-index:5;display:flex;background:var(--rk-panel);border-radius:9px;box-shadow:0 0 0 .5px var(--rk-line),var(--rk-shadow);padding:2px}
+.rk>*{min-width:0;min-height:0}
+.rk-left{grid-area:left}.rk-canvas{grid-area:canvas}.rk-right{grid-area:right}.rk-bottom{grid-area:bottom}
+
+
+
+
+.rk[data-present] .rk-fallback,.rk[data-present] .rk-left,.rk[data-present] .rk-right,.rk[data-present] .rk-bottom,.rk[data-present] .rk-dock,.rk[data-present] .rk-zoom{display:none}
+.rk[data-present]{grid-template:"canvas" 1fr / 1fr}
+.rk:not([data-present]) .rk-client{display:none}
+
+/* ───────── columns ───────── */
+.rk-left,.rk-right,.rk-bottom{background:var(--rk-panel)}
+.rk-left{border-right:1px solid var(--rk-line);display:flex;flex-direction:column;overflow:hidden}
+.rk-right{border-left:1px solid var(--rk-line);display:flex;flex-direction:column;overflow:hidden}
+.rk-bottom{border-top:1px solid var(--rk-line)}
+.rk-bottom:empty{display:none}
+
+.rk-ib{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--rk-fg-2);flex:none}
+.rk-ib:hover{background:var(--rk-ctl);color:var(--rk-fg)}
+.rk-ib[aria-pressed=true]{background:var(--rk-ctl-h);color:var(--rk-fg)}
+.rk-ib.rk-sm{width:22px;height:22px;border-radius:6px}.rk-ib.rk-sm .rk-i{width:14px;height:14px}
+:focus{outline:none}
+:focus-visible{outline:1.5px solid var(--rk-sel);outline-offset:-1.5px}
+
+.rk-ident{display:flex;align-items:center;gap:8px;height:44px;padding:0 8px 0 6px;flex:none}
+.rk-name{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;border-radius:7px;font-weight:600;font-size:12.5px}
+.rk-name:hover{background:var(--rk-ctl)}
+.rk-mark{flex:none;width:16px;height:16px;border-radius:5px;background:var(--rk-ink);display:grid;place-items:center}
+.rk-mark::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--rk-on-ink)}
+.rk-name .rk-i{width:13px;height:13px;color:var(--rk-fg-3)}
+.rk-sp{flex:1}
+
+.rk-sech{display:flex;align-items:center;height:32px;padding:0 6px 0 12px;color:var(--rk-fg-3);font-weight:550;font-size:11.5px}
+.rk-sech span{flex:1}
+.rk-list{padding:0 6px 8px;display:flex;flex-direction:column;gap:1px}
+.rk-li{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:7px;color:var(--rk-fg-2);text-align:left;width:100%}
+.rk-li:hover{background:var(--rk-ctl)}
+.rk-li .rk-n{width:12px;color:var(--rk-fg-3);text-align:right}
+.rk-li .rk-i{width:14px;height:14px;color:var(--rk-fg-3)}
+.rk-li[aria-current=true]{background:var(--rk-ctl-h);color:var(--rk-fg);font-weight:550}
+.rk-li.rk-sel{background:var(--rk-sel-t);color:var(--rk-fg)}.rk-li.rk-sel .rk-i{color:var(--rk-sel)}
+.rk-li .rk-dot{margin-left:auto;width:16px;height:16px;border-radius:50%;background:var(--rk-note);color:#fff;font:600 9.5px/16px "Geist Mono Variable",monospace;text-align:center}
+.rk-sep{height:1px;background:var(--rk-line);margin:4px 0}
+.rk-navsec.rk-grow{flex:1;overflow:auto;border-top:1px solid var(--rk-line);margin-top:4px;padding-top:4px}
+
+/* right header, tabs */
+.rk-rhead{display:flex;align-items:center;gap:6px;height:44px;padding:0 10px;flex:none}
+.rk-pres{display:flex}
+.rk-av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:600;background:var(--rk-ctl-h);color:var(--rk-fg-2);border:2px solid var(--rk-panel);margin-left:-6px}
+.rk-av:first-child{margin-left:0}
+.rk-av.rk-agent{background:var(--rk-note);color:#fff}.rk-av.rk-agent .rk-i{width:12px;height:12px}
+.rk-spark{stroke:none}
+.rk-av.rk-agent[data-busy]{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--rk-note) 28%,transparent)}}
+.rk-share{height:28px;padding:0 12px;border-radius:7px;background:var(--rk-ink);color:var(--rk-on-ink);font-weight:600}
+.rk-share:hover{opacity:.88}
+
+.rk-tabs{padding:0 10px 8px;flex:none}
+.rk-segc{position:relative;display:grid;grid-template-columns:repeat(var(--rk-n),1fr);height:28px;padding:2px;border-radius:8px;background:var(--rk-ctl)}
+.rk-segc .rk-hl{position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/var(--rk-n));transform:translateX(calc(var(--rk-i)*100%));background:var(--rk-raised);border-radius:6px;box-shadow:0 0 0 .5px var(--rk-line),0 1px 2px rgba(0,0,0,.1);transition:transform .22s cubic-bezier(.2,0,0,1)}
+.rk-segc[data-jump] .rk-hl{transition:none}
+.rk-segc button{position:relative;border-radius:6px;color:var(--rk-fg-2);padding:0 10px;white-space:nowrap}
+.rk-segc button[aria-checked=true],.rk-segc button[aria-selected=true]{color:var(--rk-fg);font-weight:550}
+.rk-segc .rk-badge{display:inline-block;min-width:15px;height:15px;margin-left:5px;border-radius:8px;background:var(--rk-note);color:#fff;font:600 9.5px/15px "Geist Mono Variable",monospace;text-align:center;vertical-align:1px}
+
+.rk-panel{flex:1;overflow:auto;display:flex;flex-direction:column}
+.rk-ph{display:flex;align-items:center;gap:6px;height:32px;padding:0 8px 0 12px;font-weight:600}
+.rk-ph .rk-crumb{color:var(--rk-fg-3);font-weight:450}
+.rk-sec{border-top:1px solid var(--rk-line)}
+.rk-sec:first-of-type{border-top:0}
+.rk-sec-h{position:sticky;top:0;z-index:2;display:flex;align-items:center;width:100%;height:32px;padding:0 6px 0 12px;background:var(--rk-panel);font-weight:550;text-align:left}
+.rk-sec-t{flex:1;height:100%;text-align:left;font-weight:550}
+.rk-sec-h .rk-chev{color:var(--rk-fg-3);width:13px;height:13px;transition:transform .16s}
+.rk-sec[data-closed] .rk-chev{transform:rotate(-90deg)}
+.rk-sec[data-closed] .rk-sec-b{display:none}
+.rk-sec-h .rk-reset{opacity:0;pointer-events:none;color:var(--rk-fg-3)}
+.rk-sec[data-changed] .rk-sec-h .rk-reset{opacity:1;pointer-events:auto}
+.rk-sec-b{display:flex;flex-direction:column;gap:4px;padding:0 10px 12px}
+
+/* rows: the row is the control */
+.rk-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;height:28px;padding:0 10px;border-radius:7px;background:var(--rk-ctl);color:var(--rk-fg-2);overflow:hidden;user-select:none;-webkit-user-select:none}
+.rk-row .rk-lab{position:relative;z-index:1;white-space:nowrap;transition:color .12s}
+.rk-row[data-changed] .rk-lab{color:var(--rk-fg)}
+.rk-row.rk-slider{cursor:ew-resize;touch-action:none}
+.rk-row.rk-slider:hover{background:var(--rk-ctl-h)}
+.rk-row .rk-fill{position:absolute;inset:0 auto 0 0;width:var(--rk-pct);background:var(--rk-fill)}
+.rk-row .rk-fill::after{content:"";position:absolute;right:0;top:7px;bottom:7px;width:1.5px;border-radius:1px;background:var(--rk-fg-3);opacity:0;transition:opacity .12s}
+.rk-row.rk-slider:hover .rk-fill::after,.rk-row.rk-slider.rk-drag .rk-fill::after{opacity:1}
+.rk-row.rk-snap .rk-fill{transition:width .2s cubic-bezier(.2,0,0,1)}
+.rk-row .rk-val{position:relative;z-index:1;color:var(--rk-fg);cursor:text;padding:2px 0 2px 6px}
+.rk-row .rk-val i{font-style:normal;color:var(--rk-fg-3);margin-left:1px}
+.rk-row .rk-val input{width:52px;text-align:right;background:var(--rk-raised);border:0;border-radius:4px;padding:1px 4px;outline:1.5px solid var(--rk-sel)}
+.rk-row.rk-seg{padding-right:2px}.rk-row.rk-seg .rk-segc{height:24px;background:none;padding:0}
+.rk-row.rk-seg .rk-segc .rk-hl{top:0;bottom:0;left:0;width:calc(100%/var(--rk-n))}
+.rk-row.rk-seg .rk-segc button{min-width:54px}
+.rk-sw{display:flex;gap:6px}
+.rk-sw button{width:16px;height:16px;border-radius:50%;background:var(--rk-c);box-shadow:inset 0 0 0 .5px rgba(128,128,128,.4)}
+.rk-sw button[aria-checked=true]{box-shadow:0 0 0 2px var(--rk-panel),0 0 0 3.5px var(--rk-fg)}
+.rk-tog{width:26px;height:16px;border-radius:8px;background:var(--rk-fill);position:relative;transition:background .16s;flex:none}
+.rk-tog::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--rk-raised);box-shadow:0 0 0 .5px var(--rk-line),0 1px 2px rgba(0,0,0,.2);transition:transform .2s cubic-bezier(.2,0,0,1)}
+.rk-row.rk-toggle{cursor:pointer}.rk-row.rk-toggle:hover{background:var(--rk-ctl-h)}
+.rk-row.rk-toggle[aria-checked=true] .rk-tog{background:var(--rk-ink)}
+.rk-row.rk-toggle[aria-checked=true] .rk-tog::after{transform:translateX(10px);background:var(--rk-on-ink)}
+.rk-row.rk-text input{flex:1;min-width:0;text-align:right;background:none;border:0;color:var(--rk-fg)}
+.rk-row.rk-text:focus-within{outline:1.5px solid var(--rk-sel);outline-offset:-1.5px}
+.rk-empty{padding:6px 12px 12px;color:var(--rk-fg-3)}
+
+/* motion presets */
+.rk-presets{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.rk-pre{display:flex;align-items:center;gap:8px;height:44px;padding:0 8px;border-radius:7px;background:var(--rk-ctl);color:var(--rk-fg-2);text-align:left}
+.rk-pre:hover{background:var(--rk-ctl-h)}
+.rk-pre svg{width:26px;height:26px;flex:none;color:var(--rk-fg-3)}
+.rk-pre b{display:block;font-weight:550;color:var(--rk-fg)}
+.rk-pre[aria-checked=true]{background:var(--rk-raised);box-shadow:0 0 0 1.5px var(--rk-fg)}
+.rk-pre[aria-checked=true] svg{color:var(--rk-fg)}
+
+/* notes */
+.rk-notes{display:flex;flex-direction:column;gap:2px;padding:0 6px 8px}
+.rk-note{display:grid;grid-template-columns:22px 1fr;gap:8px;padding:8px;border-radius:8px;text-align:left;width:100%}
+.rk-note:hover,.rk-note.rk-on{background:var(--rk-ctl)}
+.rk-note .rk-num{width:20px;height:20px;border-radius:50%;background:var(--rk-note);color:#fff;font:600 10.5px/20px "Geist Mono Variable",monospace;text-align:center}
+.rk-note[data-status=done] .rk-num{background:var(--rk-ctl-h);color:var(--rk-fg-3)}
+.rk-note .rk-who{font-weight:550}.rk-note .rk-who small{font-weight:450;font-size:inherit;color:var(--rk-fg-3)}
+.rk-note p{color:var(--rk-fg-2);margin-top:1px}
+.rk-note textarea{display:block;width:100%;margin-top:2px;resize:none;border:0;border-radius:6px;background:var(--rk-raised);padding:5px 7px;outline:1.5px solid var(--rk-sel);line-height:16px}
+.rk-note .rk-meta{margin-top:5px;color:var(--rk-fg-3);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.rk-note .rk-reply{margin-top:6px;padding:6px 8px;border-radius:6px;background:var(--rk-ctl);color:var(--rk-fg-2)}
+.rk-note .rk-reply b{color:var(--rk-fg);font-weight:550;display:flex;align-items:center;gap:4px}.rk-note .rk-reply .rk-i{width:11px;height:11px;color:var(--rk-note)}
+.rk-tag{padding:0 5px;border-radius:4px;background:var(--rk-ctl)}
+.rk-nfoot{margin-top:auto;position:sticky;bottom:0;background:var(--rk-panel);border-top:1px solid var(--rk-line);padding:10px;display:flex;align-items:center;gap:8px;color:var(--rk-fg-2)}
+.rk-nfoot span{flex:1}
+.rk-btn{height:28px;padding:0 10px;border-radius:7px;background:var(--rk-ctl-h);font-weight:550;display:inline-flex;align-items:center;gap:6px}
+.rk-btn:hover{background:var(--rk-fill)}
+.rk-btn[disabled]{opacity:.45;pointer-events:none}
+
+/* ───────── canvas ───────── */
+.rk-canvas{position:relative;overflow:hidden;background:var(--rk-canvas)}
+.rk-flow{position:absolute;left:50%;top:calc(50% - 22px);display:flex;align-items:center;transform:translate(-50%,-50%) scale(var(--rk-z,1));transform-origin:center}
+
+.rk-dock{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;height:40px;padding:0 4px;border-radius:12px;background:var(--rk-panel);box-shadow:0 0 0 .5px var(--rk-line),var(--rk-shadow);z-index:5}
+.rk-dock .rk-ib{width:32px;height:32px;border-radius:8px}
+.rk-dock .rk-ib[aria-pressed=true]{background:var(--rk-ink);color:var(--rk-on-ink)}
+.rk-dv{width:1px;height:18px;background:var(--rk-line);margin:0 4px;flex:none}
+.rk-dock .rk-kb{height:32px;padding:0 8px;border-radius:8px;color:var(--rk-fg-3)}.rk-dock .rk-kb:hover{background:var(--rk-ctl);color:var(--rk-fg)}
+.rk-zoom{position:absolute;right:10px;bottom:14px;height:28px;padding:0 8px;border-radius:7px;color:var(--rk-fg-2);display:flex;align-items:center;gap:4px;z-index:5}
+.rk-zoom:hover{background:var(--rk-ctl)}.rk-zoom .rk-i{width:12px;height:12px}
+
+.rk-pins{position:absolute;inset:0;pointer-events:none;z-index:4}
+.rk-pin{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50% 50% 50% 3px;background:var(--rk-note);color:#fff;font:600 11px/22px "Geist Mono Variable",monospace;text-align:center;box-shadow:0 0 0 2px var(--rk-canvas),0 2px 6px rgba(0,0,0,.25);pointer-events:auto;transition:transform .18s cubic-bezier(.2,0,0,1)}
+.rk-pin.rk-on{transform:scale(1.2)}
+.rk-pin[data-status=done]{background:var(--rk-fg-3)}
+
+.rk-client{position:absolute;inset:0;pointer-events:none;z-index:6}
+.rk-client>*{pointer-events:auto;position:absolute}
+.rk-client .rk-cname{left:14px;top:12px;font-weight:600;font-size:12.5px;display:flex;gap:8px;align-items:center;color:var(--rk-fg-2)}
+.rk-client .rk-exit{right:10px;top:8px;height:28px;padding:0 10px;border-radius:7px;color:var(--rk-fg-2);display:flex;gap:8px;align-items:center}.rk-client .rk-exit:hover{background:var(--rk-ctl)}
+.rk-client .rk-cbar{left:50%;bottom:14px;transform:translateX(-50%);height:40px;padding:0 4px;border-radius:12px;background:var(--rk-panel);box-shadow:0 0 0 .5px var(--rk-line),var(--rk-shadow);display:flex;align-items:center;gap:2px}
+.rk-client .rk-cbar button{height:32px;padding:0 12px;border-radius:8px;display:flex;align-items:center;gap:8px;color:var(--rk-fg-2);font-weight:550}
+.rk-client .rk-cbar button:hover{background:var(--rk-ctl);color:var(--rk-fg)}
+.rk-client .rk-cbar button[aria-pressed=true]{background:var(--rk-ctl-h);color:var(--rk-fg)}
+
+.rk-pop{position:absolute;z-index:20;min-width:200px;padding:4px;border-radius:10px;background:var(--rk-panel);box-shadow:0 0 0 .5px var(--rk-line),var(--rk-shadow)}
+.rk-pop-item{cursor:default;outline:0;display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;border-radius:6px;text-align:left;color:var(--rk-fg)}
+.rk-pop-item:hover,.rk-pop-item.rk-on,.rk-pop-item[data-highlighted]{background:var(--rk-ctl-h)}
+.rk-pop-item .rk-i{width:14px;height:14px;color:var(--rk-fg-3)}
+.rk-pop-item kbd{margin-left:auto;font:450 10.5px "Geist Mono Variable",monospace;color:var(--rk-fg-3)}
+.rk-pop-sep{height:1px;background:var(--rk-line);margin:4px 0}
+.rk-cmp{width:248px;padding:6px}.rk-cmp textarea{display:block;width:100%;resize:none;border:0;background:none;padding:4px 6px;line-height:16px}
+.rk-pal{left:50%;top:18%;transform:translateX(-50%);width:360px}
+.rk-pal input{width:100%;height:32px;border:0;background:none;padding:0 8px;font-size:13px;border-bottom:1px solid var(--rk-line);margin-bottom:4px}
+.rk-toast{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);z-index:30;padding:6px 10px;border-radius:8px;background:var(--rk-ink);color:var(--rk-on-ink);font-weight:550;animation:tin .2s cubic-bezier(.2,0,0,1)}
+@keyframes tin{from{opacity:0;transform:translate(-50%,6px)}}
+
+/* ───────── timeline / strip ───────── */
+.rk-tl{height:188px;display:grid;grid-template-rows:36px 1fr}
+.rk-tl .rk-tp{display:flex;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--rk-line)}
+.rk-tl .rk-time{margin-left:8px;color:var(--rk-fg)}.rk-tl .rk-time span{color:var(--rk-fg-3)}
+.rk-tl .rk-body{display:grid;grid-template-columns:140px 1fr;overflow:auto}
+.rk-tl .rk-names{border-right:1px solid var(--rk-line);padding-top:22px}
+.rk-tl .rk-names div{height:26px;padding:0 12px;display:flex;align-items:center;color:var(--rk-fg-2)}
+.rk-tl .rk-track{position:relative;cursor:ew-resize;touch-action:none;margin:0 14px}
+.rk-tl .rk-ruler{height:22px;position:relative;color:var(--rk-fg-3)}
+.rk-tl .rk-ruler span{position:absolute;top:4px;transform:translateX(-50%)}
+.rk-tl .rk-ruler span::after{content:"";position:absolute;left:50%;top:15px;width:1px;height:400px;background:var(--rk-line)}
+.rk-tl .rk-lane{height:26px;position:relative}
+.rk-tl .rk-clip{position:absolute;top:4px;height:18px;border-radius:5px;background:var(--rk-fill);box-shadow:inset 0 0 0 .5px var(--rk-line)}
+.rk-tl .rk-head{position:absolute;top:0;bottom:0;width:1.5px;margin-left:-.75px;background:var(--rk-note);pointer-events:none}
+.rk-tl .rk-head::before{content:"";position:absolute;top:0;left:-4.25px;width:10px;height:10px;border-radius:2px 2px 5px 5px;background:var(--rk-note)}
+
+
+/* selecting and commenting on whatever sits in the canvas: anything with data-layer */
+.rk-canvas [data-layer]{outline:0 solid transparent;outline-offset:3px}
+.rk[data-tool=select]:not([data-present]) .rk-canvas [data-layer]:hover{outline:1px solid color-mix(in srgb,var(--rk-sel) 55%,transparent)}
+.rk:not([data-present]) .rk-canvas [data-layer][data-sel]{outline:2px solid var(--rk-sel)}
+.rk[data-tool=comment] .rk-canvas{cursor:crosshair}
+.rk[data-tool=comment] .rk-canvas [data-layer]:hover{outline:2px solid var(--rk-note)}
+.rk[data-tool=hand] .rk-canvas{cursor:grab}
+.rk-select{appearance:none;background:none;border:0;text-align:right;color:var(--rk-fg);padding:0 14px 0 0;max-width:140px}
+.rk-colorwell{width:16px;height:16px;border-radius:50%;border:0;padding:0;overflow:hidden;box-shadow:inset 0 0 0 .5px rgba(128,128,128,.4);background:var(--rk-c)}
+.rk-colorwell input{opacity:0;width:100%;height:100%}
+.rk-row .rk-hex{color:var(--rk-fg);margin-left:auto}
+.rk-kbd{font:450 10.5px "Geist Mono Variable",ui-monospace,monospace;color:var(--rk-fg-3)}
+.rk-crumb{color:var(--rk-fg-3);font-weight:450}
+button.rk-crumb:hover{color:var(--rk-fg)}
+.rk-link{color:var(--rk-fg-2);text-decoration:underline;text-underline-offset:2px}
+.rk-link:hover{color:var(--rk-fg)}
+.rk-pop{position:relative}
+.rk-pal,.rk-cmp{position:absolute}
+.rk-client .rk-cbar .rk-primary{background:var(--rk-ink);color:var(--rk-on-ink);margin-left:2px}
+.rk-client .rk-cbar .rk-primary:hover{background:var(--rk-ink);color:var(--rk-on-ink);opacity:.88}
+.rk-note .rk-meta .rk-link{margin-right:4px}
+/* flow map wires: drawn in the map's own units, sized to stay constant on screen */
+.rk-wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.rk-wire path{fill:none;stroke:var(--rk-fg-3);stroke-linecap:round;stroke-linejoin:round}
+.rk-wire circle{fill:var(--rk-fg-3)}
+.rk-wire text{fill:var(--rk-fg-2);stroke:var(--rk-canvas);paint-order:stroke;stroke-linejoin:round;text-anchor:middle;font-weight:500}
+.rk-client .rk-cbar .rk-step{display:flex;align-items:center;gap:2px;padding:0 4px 0 0;color:var(--rk-fg-2)}
+.rk-client .rk-cbar .rk-step button{width:32px;padding:0;justify-content:center}
+.rk-client .rk-cbar .rk-step button:disabled{opacity:.35;pointer-events:none}
+.rk-client .rk-cbar .rk-step span{min-width:64px;text-align:center;font-weight:550;color:var(--rk-fg)}
+.rk-row.rk-seg.rk-bare{padding:2px}
+.rk-row.rk-seg.rk-bare .rk-segc{flex:1}
+.rk-row.rk-seg.rk-bare .rk-segc button{min-width:0}
+/* flow stage: one screen at a time, or all of them on a grid with wires in the gaps */
+.rk-stage{position:relative;display:flex;align-items:center}
+.rk-stage[data-map]{display:grid;column-gap:112px;row-gap:96px;align-items:start;justify-items:start}
+.rk-scr{display:none;flex-direction:column;gap:12px}
+.rk-scr[data-current],.rk-stage[data-map] .rk-scr{display:flex}
+.rk-scr-label{display:none;font-size:18px;line-height:22px;font-weight:550;color:var(--rk-fg-2);padding-left:6px}
+.rk-scr-label i{font-style:normal;font-weight:450;color:var(--rk-fg-3);margin-left:8px}
+.rk-stage[data-map] .rk-scr-label{display:block}
+.rk-stage[data-map] .rk-scr[data-current] .rk-scr-label{color:var(--rk-fg)}
+.rk-stage[data-map] .rk-scr[data-current] .rk-scr-body{outline:3px solid var(--rk-sel);outline-offset:8px;border-radius:12px}
+.rk-stage[data-map] .rk-scr-body *{pointer-events:none}
+.rk[data-present] .rk-stage [data-go]{cursor:pointer}
+.rk-stage[data-flash] [data-go]{animation:rk-flash .7s ease-out}
+@keyframes rk-flash{0%,60%{box-shadow:0 0 0 2px var(--rk-sel),0 0 0 6px color-mix(in srgb,var(--rk-sel) 22%,transparent)}100%{box-shadow:0 0 0 2px transparent,0 0 0 6px transparent}}
+/* the screen being left, held over the one arriving: only its body is drawn */
+.rk-scr[data-flow-ghost]{display:flex;position:absolute;left:0;top:0;z-index:2;pointer-events:none}
+.rk-scr[data-flow-ghost] :has([data-flow-body]){background:transparent!important;box-shadow:none!important;border-color:transparent!important}
+.rk-scr[data-flow-ghost] :not([data-flow-body],[data-flow-body] *,:has([data-flow-body])){visibility:hidden}
+/* the stage's own pieces sit inside .rk-flow, where the resets don't reach */
+.rk-stage,.rk-scr,.rk-scr-label,.rk-scr-body{box-sizing:border-box}
