@@ -1,10 +1,8 @@
 /* Rows: the row is the control. One 28px geometry for every kind, label inside on the left, value on the right.
-   What sits on the right says what the row is: a fill is a slider, an inset track holds choices, up-and-down
-   chevrons open a menu, an edged well takes typing, a switch is a switch.
    A row tells its owner about every change as it happens (onChange) and once when the gesture ends (onCommit),
    so a drag is one undo step. */
 import { useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, ChevronsUpDown } from 'lucide-react'
+import { ChevronDown, RotateCcw } from 'lucide-react'
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const decimals = (step: number) => (String(step).split('.')[1] ?? '').length
@@ -21,9 +19,6 @@ export function roveKey(e: KeyboardEvent<HTMLElement>, i: number, n: number, go:
   if (j !== i) go(j)
   e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role=radio],[role=tab]')[j]?.focus()
 }
-/** Room for the longest word, so every choice in a track is the same width. */
-const CHAR = 6.4
-export const segWidth = (labels: string[]) => Math.max(44, Math.ceil(Math.max(...labels.map((l) => l.length)) * CHAR + 16))
 
 interface RowBase { label: string; hint?: string; changed?: boolean; disabled?: boolean }
 
@@ -112,29 +107,21 @@ export function SliderRow({ label, hint, changed, value, min, max, step = 1, uni
 export interface Choice<T extends string = string> { value: T; label: string; hint?: string; swatch?: string; icon?: ComponentType<{ size?: number; strokeWidth?: number }> }
 
 interface ChoiceRowProps<T extends string> extends RowBase { value: T; options: Choice<T>[]; onChange: (v: T) => void }
-/** A few choices, all of them visible in an inset track, the chosen one raised. Up to three sit beside the name;
-    four or more take the whole row with the name above (`wide`). `bare`: the section's title already says what
-    this is, so there is no name at all. */
-export function SegRow<T extends string>({ label, hint, changed, value, options, onChange, bare, wide = options.length > 3 }: ChoiceRowProps<T> & { bare?: boolean; wide?: boolean }) {
+/** `bare`: the section's title already says what this is, so the choices take the whole row */
+
+/** Up to four choices: all of them visible, one sliding highlight. */
+export function SegRow<T extends string>({ label, hint, changed, value, options, onChange, bare }: ChoiceRowProps<T> & { bare?: boolean }) {
   const i = Math.max(0, options.findIndex((o) => o.value === value))
   // a click slides the highlight; a key press jumps (keyboard moves shouldn't animate)
   const [jump, setJump] = useState(false)
-  const full = bare || wide
-  const track = (
-    <div className="rk-segc" role="radiogroup" aria-label={label} data-jump={jump || undefined} onPointerDown={() => setJump(false)}
-      style={{ '--rk-n': options.length, '--rk-i': i, '--rk-w': full ? undefined : `${segWidth(options.map((o) => o.label))}px` } as CSSProperties}>
-      <i className="rk-hl" />
-      {options.map((o, k) => (
-        <button key={o.value} role="radio" aria-checked={k === i} tabIndex={k === i ? 0 : -1} title={o.hint}
-          onClick={() => { if (k !== i) onChange(o.value) }} onKeyDown={(e) => roveKey(e, k, options.length, (j) => { setJump(true); onChange(options[j].value) })}>{o.label}</button>
-      ))}
-    </div>
-  )
-  if (!full) return <div className="rk-row rk-seg" title={hint} data-changed={changed || undefined}><span className="rk-lab">{label}</span>{track}</div>
   return (
-    <div className="rk-stack" title={hint} data-changed={changed || undefined}>
+    <div className={bare ? 'rk-row rk-seg rk-bare' : 'rk-row rk-seg'} title={hint} data-changed={changed || undefined}>
       {!bare && <span className="rk-lab">{label}</span>}
-      {track}
+      <div className="rk-segc" role="radiogroup" aria-label={label} data-jump={jump || undefined} onPointerDown={() => setJump(false)} style={{ '--rk-n': options.length, '--rk-i': i } as CSSProperties}>
+        <i className="rk-hl" />
+        {options.map((o, k) => <button key={o.value} role="radio" aria-checked={k === i} tabIndex={k === i ? 0 : -1} title={o.hint} onClick={() => onChange(o.value)}
+          onKeyDown={(e) => roveKey(e, k, options.length, (j) => { setJump(true); onChange(options[j].value) })}>{o.label}</button>)}
+      </div>
     </div>
   )
 }
@@ -155,18 +142,15 @@ export function SwatchRow<T extends string>({ label, hint, changed, value, optio
   )
 }
 
-/** Many choices: a row that opens the platform's own menu, so it works with a keyboard and on a phone. The menu
-    covers the whole row (anywhere on it opens it); the row draws the name, the current choice and the chevrons. */
+/** More than four choices: the platform's own menu, so it works with a keyboard and on a phone. */
 export function SelectRow<T extends string>({ label, hint, changed, value, options, onChange }: ChoiceRowProps<T>) {
   return (
-    <div className="rk-row rk-pick" title={hint} data-changed={changed || undefined}>
+    <label className="rk-row" title={hint} data-changed={changed || undefined}>
       <span className="rk-lab">{label}</span>
-      <span className="rk-pick-v">{options.find((o) => o.value === value)?.label ?? value}</span>
-      <ChevronsUpDown className="rk-i" aria-hidden />
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.currentTarget.value as T)}>
+      <select className="rk-select" aria-label={label} value={value} onChange={(e) => onChange(e.currentTarget.value as T)}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
-    </div>
+    </label>
   )
 }
 
@@ -197,7 +181,7 @@ export function TextRow({ label, hint, changed, value, placeholder, onChange, on
   return (
     <label className="rk-row rk-text" title={hint} data-changed={changed || undefined}>
       <span className="rk-lab">{label}</span>
-      <input aria-label={label} value={value} placeholder={placeholder} spellCheck={false} onChange={(e) => onChange(e.currentTarget.value)} onBlur={onCommit}
+      <input aria-label={label} value={value} placeholder={placeholder} onChange={(e) => onChange(e.currentTarget.value)} onBlur={onCommit}
         onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }} />
     </label>
   )
@@ -213,16 +197,16 @@ export function ColorRow({ label, hint, changed, value, onChange, onCommit }: Ro
   )
 }
 
-/** A named group of rows. The chevron beside the title folds it; a worded Reset shows only once something inside
-    is off its default (leave `onReset` out where the defaults mean nothing to the person). */
+/** A named group of rows. Collapses; shows a reset only once something inside has changed (leave `onReset` out
+    where the defaults mean nothing to the person). */
 export function Section({ title, changed, onReset, defaultOpen = true, sticky = true, children }: { title: string; changed?: boolean; onReset?: () => void; defaultOpen?: boolean; sticky?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen)
-  const head = useRef<HTMLButtonElement>(null)
   return (
     <div className="rk-sec" data-closed={!open || undefined} data-changed={changed || undefined}>
       <div className="rk-sec-h" style={sticky ? undefined : { position: 'static' }}>
-        <button ref={head} className="rk-sec-t" aria-expanded={open} onClick={() => setOpen(!open)}><ChevronRight className="rk-i rk-chev" aria-hidden /><span>{title}</span></button>
-        {onReset && changed && <button className="rk-reset" title={`Put ${title.toLowerCase()} back to its defaults`} onClick={() => { onReset(); head.current?.focus() }}>Reset</button>}
+        <button className="rk-sec-t" aria-expanded={open} onClick={() => setOpen(!open)}><span>{title}</span></button>
+        {onReset && <button className="rk-ib rk-sm rk-reset" title={`Reset ${title.toLowerCase()}`} aria-label={`Reset ${title}`} tabIndex={changed ? 0 : -1} onClick={onReset}><RotateCcw className="rk-i" /></button>}
+        <button className="rk-ib rk-sm" aria-hidden tabIndex={-1} onClick={() => setOpen(!open)}><ChevronDown className="rk-i rk-chev" /></button>
       </div>
       <div className="rk-sec-b">{children}</div>
     </div>
@@ -230,6 +214,5 @@ export function Section({ title, changed, onReset, defaultOpen = true, sticky = 
 }
 
 export function PanelHead({ children }: { children: ReactNode }) { return <div className="rk-ph">{children}</div> }
-/** A quiet word beside the panel's title. With `onClick` it is the way back: a button with a chevron. */
 export const Crumb = ({ children, onClick }: { children: ReactNode; onClick?: () => void }) =>
-  onClick ? <button className="rk-crumb rk-back" onClick={onClick}><ChevronLeft className="rk-i" aria-hidden />{children}</button> : <span className="rk-crumb">{children}</span>
+  onClick ? <button className="rk-crumb" onClick={onClick}>{children}</button> : <span className="rk-crumb">{children}</span>
