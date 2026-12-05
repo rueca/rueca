@@ -6,7 +6,7 @@
    A client has no server and no account. Their comments ride back to the designer inside a link (`&notes=`), and
    land as drafts: the designer reads them, edits or removes them, and decides what the agent gets. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Send, Sparkle } from 'lucide-react'
+import { Send } from 'lucide-react'
 import type { AnyParams } from '../core/params'
 import { copyText } from '../core/io'
 import { captureSnapshot, findNotesEndpoint, formatNotePrompt, noteTurn, refreshNotes, sendNote, setNoteStatus, watchNotes, type NoteMessage, type NoteSource, type StudioNote, type StudioSnapshot } from '../core/notes'
@@ -116,6 +116,11 @@ export function useNoteQueue(params: AnyParams, clock?: { time(): number }) {
 }
 export type NoteQueue = ReturnType<typeof useNoteQueue>
 
+/** The agent's mark: a filled four-point spark with pinched sides, so it reads as a star at 11px and never as a plus. */
+export function AgentMark() {
+  return <svg className="rk-i rk-spark" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2C12.6 8.2 15.8 11.4 22 12C15.8 12.6 12.6 15.8 12 22C11.4 15.8 8.2 12.6 2 12C8.2 11.4 11.4 8.2 12 2Z" /></svg>
+}
+
 export function NotesPanel({ queue, labelFor, active, onOpen, editing, onEdit }: {
   queue: NoteQueue
   /** "Pay · Total" for a target id */
@@ -151,7 +156,7 @@ export function NotesPanel({ queue, labelFor, active, onOpen, editing, onEdit }:
               </div>
               {n.status === 'draft' && n.text && editing !== n.key && <div className="rk-meta"><button className="rk-link" onClick={() => onEdit(n.key)}>Edit</button><button className="rk-link" onClick={() => queue.drop(n.key)}>Remove</button></div>}
               {n.replies.map((r, i) => (
-                <div className="rk-reply" key={i}><b>{r.from === 'agent' ? <><Sparkle className="rk-i" />Agent</> : 'You'}</b>{r.text}</div>
+                <div className="rk-reply" key={i}><b>{r.from === 'agent' ? <><AgentMark />Agent</> : 'You'}</b>{r.text}</div>
               ))}
               {n.sentId && n.status !== 'sent' && <div className="rk-meta"><button className="rk-link" onClick={() => queue.close(n.sentId!, n.status !== 'done')}>{n.status === 'done' ? 'Reopen' : 'Mark done'}</button></div>}
             </div>
@@ -209,7 +214,7 @@ export function Composer({ at, initial = '', placeholder = 'Leave a comment', on
 }
 
 export function Presence({ agentBusy, children }: { agentBusy?: boolean; children?: ReactNode }) {
-  return <>{children}<span className="rk-av rk-agent" data-busy={agentBusy || undefined} title={agentBusy ? 'The agent has notes to answer' : 'Agent'}><Sparkle className="rk-i" /></span></>
+  return <>{children}<span className="rk-av rk-agent" data-busy={agentBusy || undefined} title={agentBusy ? 'The agent has notes to answer' : 'Agent'}><AgentMark /></span></>
 }
 
 /**

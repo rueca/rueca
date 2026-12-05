@@ -79,7 +79,8 @@
 .rk-pres{display:flex}
 .rk-av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:600;background:var(--rk-ctl-h);color:var(--rk-fg-2);border:2px solid var(--rk-panel);margin-left:-6px}
 .rk-av:first-child{margin-left:0}
-.rk-av.rk-agent{background:var(--rk-note);color:#fff}.rk-av.rk-agent .rk-i{width:11px;height:11px;stroke-width:2.25}
+.rk-av.rk-agent{background:var(--rk-note);color:#fff}.rk-av.rk-agent .rk-i{width:11px;height:11px}
+.rk-spark{stroke:none}
 .rk-av.rk-agent[data-busy]{animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--rk-note) 28%,transparent)}}
 .rk-share{height:28px;padding:0 12px;border-radius:7px;background:var(--rk-ink);color:var(--rk-on-ink);font-weight:600}
