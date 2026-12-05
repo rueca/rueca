@@ -1,4 +1,4 @@
-/* The new shell (1.0 line). Lives beside the 0.2 kit while it is built; sits on the same core. */
+/* Rueca's kit, 1.0 line: one import for a whole tool. Lives beside the 0.2 kit while it is built; sits on the same core. */
 export * from './Shell'
 export * from './rows'
 export * from './Controls'
@@ -8,3 +8,12 @@ export * from './locate'
 export * from './link-notes'
 export * from './flow'
 export * from './FlowWires'
+export * from './tool'
+// the engine underneath, so a tool imports from one place
+export { defineSchema, folder, p, humanize, type Schema, type SchemaValues } from '../core/schema'
+export { createParams, createItemParams, bindItem, useValues, type AnyParams, type ParamStore } from '../core/params'
+export { createClock, useClock, type Clock } from '../core/clock'
+export { useHotkeys } from '../core/hotkeys'
+export { useTheme } from '../core/theme'
+export { copyText } from '../core/io'
+export * from './FlowStage'

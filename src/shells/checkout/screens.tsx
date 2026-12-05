@@ -62,9 +62,9 @@ const Item = ({ name, sub, price, c }: { name: string; sub: string; price: strin
   <div className="ck-item"><i className="ck-pic" style={{ '--c': c } as CSSProperties} /><div><b>{name}</b><span className="ck-mu">{sub}</span></div><em>{price}</em></div>
 )
 const Opt = ({ on, name, sub, price, hot }: { on?: boolean; name: string; sub?: string; price?: string; hot?: string }) => (
-  <div className={on ? 'ck-opt ck-on' : 'ck-opt'} data-hot={hot}><i /><div><b>{name}</b>{sub && <span className="ck-mu">{sub}</span>}</div>{price && <em>{price}</em>}</div>
+  <div className={on ? 'ck-opt ck-on' : 'ck-opt'} data-hot={hot} data-go={hot && HOTSPOTS.find((h) => h.id === hot)?.to}><i /><div><b>{name}</b>{sub && <span className="ck-mu">{sub}</span>}</div>{price && <em>{price}</em>}</div>
 )
-const Back = ({ hot }: { hot: string }) => <span className="ck-back" data-hot={hot} role="button" aria-label="Back"><ChevronLeft className="ck-i" /></span>
+const Back = ({ hot }: { hot: string }) => <span className="ck-back" data-hot={hot} data-go={HOTSPOTS.find((h) => h.id === hot)?.to} role="button" aria-label="Back"><ChevronLeft className="ck-i" /></span>
 const Fld = ({ k, v }: { k: string; v: string }) => <div className="ck-fld"><span>{k}</span><b>{v}</b></div>
 
 const BODY: Record<string, ReactNode> = {
@@ -99,12 +99,12 @@ const BODY: Record<string, ReactNode> = {
   </>,
 }
 
-export function Device({ screen, on }: { screen: ScreenDef; on: boolean }) {
+export function Device({ screen }: { screen: ScreenDef }) {
   return (
-    <div className={on ? 'ck-device ck-on' : 'ck-device'} data-screen={screen.id} data-flow-screen={screen.id}>
+    <div className="ck-device" data-screen={screen.id}>
       <div className="ck-status"><span>9:41</span><i className="ck-isl" /><span className="ck-ic"><Signal className="ck-i" /><Wifi className="ck-i" /><BatteryFull className="ck-i" /></span></div>
       <div className="ck-bar"><u /><u /><u /><span>{screen.url}</span></div>
-      <div className="ck-screen">{BODY[screen.id]}</div>
+      <div className="ck-screen" data-flow-body>{BODY[screen.id]}</div>
     </div>
   )
 }

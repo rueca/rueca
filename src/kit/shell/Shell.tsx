@@ -12,6 +12,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Menu } from '@base-ui/react/menu'
 import { ChevronDown, ChevronLeft, ChevronRight, PanelLeft, PanelLeftClose, Play } from 'lucide-react'
+import '@fontsource-variable/inter'
 import '@fontsource-variable/geist-mono'
 import './shell.css'
 import { useHotkeys } from '../core/hotkeys'
@@ -53,6 +54,8 @@ export interface ShellProps {
   locked?: boolean
   /** everything reachable from ⌘K */
   commands?: ShellCommand[]
+  /** the data-layer id of the selected piece: the shell outlines it, so the artifact needn't know about selection */
+  selected?: string | null
   /** drawn over the canvas in window coordinates (pins) */
   overlay?: ReactNode
   /** a click on the canvas or anything in it (not the dock, pins or menus). `at` is in canvas coordinates */
@@ -158,7 +161,8 @@ export function Shell(p: ShellProps) {
           const b = e.currentTarget.getBoundingClientRect()
           p.onCanvasClick?.(e, { x: e.clientX - b.left, y: e.clientY - b.top })
         }}>
-          <div className="rk-flow" ref={fit} style={{ '--z': zoom } as CSSProperties}>{p.children}</div>
+          {p.selected && !p.present && <style>{`.rk-canvas [data-layer="${CSS.escape(p.selected)}"]{outline:2px solid var(--rk-sel)}`}</style>}
+          <div className="rk-flow" ref={fit} style={{ '--rk-z': zoom } as CSSProperties}>{p.children}</div>
           {p.overlay}
           <div className="rk-fallback"><button className="rk-ib" title="Show sidebar" aria-label="Show sidebar" onClick={() => setLeftOpen(true)}><PanelLeft className="rk-i" /></button></div>
 
@@ -192,7 +196,7 @@ export function Shell(p: ShellProps) {
             <ShellMenu items={p.shareMenu} align="end"><button className="rk-share">Share</button></ShellMenu>
           </div>
           <div className="rk-tabs">
-            <div className="rk-segc" role="tablist" style={{ '--n': p.modes.length, '--i': p.modes.indexOf(mode) } as CSSProperties}>
+            <div className="rk-segc" role="tablist" style={{ '--rk-n': p.modes.length, '--rk-i': p.modes.indexOf(mode) } as CSSProperties}>
               <i className="rk-hl" />
               {p.modes.map((m) => <button key={m.id} role="tab" aria-selected={m.id === mode.id} onClick={() => p.onMode(m.id)}>{m.label}{!!m.badge && <i className="rk-badge">{m.badge}</i>}</button>)}
             </div>

@@ -49,6 +49,26 @@ describe('a flow, declared once', () => {
     expect(goesBack(at, 'done', 'cart')).toBe(true)
   })
 
+  it('takes the main path from the order the screens are declared in, wherever the triggers sit', () => {
+    // the branch's trigger comes first on its screen (a card above the main button), and its link is given first
+    const booking = defineFlow({
+      start: 'service',
+      screens: ['service', 'time', 'confirm', 'booked', 'taken'].map((id) => ({ id, name: id })),
+      links: [
+        { from: 'service', on: 'service.cta', to: 'time' },
+        { from: 'time', on: 'time.nextfree', to: 'taken' },
+        { from: 'time', on: 'time.cta', to: 'confirm' },
+        { from: 'confirm', on: 'confirm.cta', to: 'booked' },
+        { from: 'taken', on: 'taken.cta', to: 'time' },
+      ],
+    })
+    const at = layoutFlow(booking)
+    expect(mainPath(booking, at)).toEqual(['service', 'time', 'confirm', 'booked'])
+    expect(nextFrom(booking, 'time', at)?.to).toBe('confirm')
+    expect(at.confirm).toEqual({ col: 2, row: 0 })
+    expect(at.taken).toEqual({ col: 2, row: 1 })
+  })
+
   it('stops a happy path that would loop', () => {
     const loop = defineFlow({ start: 'cart', screens: screens.slice(0, 2), links: [{ from: 'cart', on: 'a', to: 'address' }, { from: 'address', on: 'b', to: 'cart' }] })
     expect(mainPath(loop)).toEqual(['cart', 'address'])

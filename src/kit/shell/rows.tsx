@@ -77,7 +77,7 @@ export function SliderRow({ label, hint, changed, value, min, max, step = 1, uni
   return (
     <div ref={ref} className={cx('rk-row rk-slider', snap && 'rk-snap', dragging && 'rk-drag')} role="slider" tabIndex={0} title={hint}
       aria-label={label} aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} aria-valuetext={`${text}${unit ?? ''}`} data-changed={changed || undefined}
-      style={{ '--pct': bounded ? `${((value - lo) / (hi - lo)) * 100}%` : '0%' } as CSSProperties}
+      style={{ '--rk-pct': bounded ? `${((value - lo) / (hi - lo)) * 100}%` : '0%' } as CSSProperties}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDragging(false) }}
       onDoubleClick={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') onReset?.() }} onKeyDown={key}>
       {bounded && <i className="rk-fill" />}
@@ -103,7 +103,7 @@ export function SegRow<T extends string>({ label, hint, changed, value, options,
   return (
     <div className={bare ? 'rk-row rk-seg rk-bare' : 'rk-row rk-seg'} title={hint} data-changed={changed || undefined}>
       {!bare && <span className="rk-lab">{label}</span>}
-      <div className="rk-segc" role="radiogroup" aria-label={label} style={{ '--n': options.length, '--i': i } as CSSProperties}>
+      <div className="rk-segc" role="radiogroup" aria-label={label} style={{ '--rk-n': options.length, '--rk-i': i } as CSSProperties}>
         <i className="rk-hl" />
         {options.map((o) => <button key={o.value} role="radio" aria-checked={o.value === value} title={o.hint} onClick={() => onChange(o.value)}>{o.label}</button>)}
       </div>
@@ -117,7 +117,7 @@ export function SwatchRow<T extends string>({ label, hint, changed, value, optio
     <div className="rk-row" title={hint} data-changed={changed || undefined}>
       <span className="rk-lab">{label}</span>
       <div className="rk-sw" role="radiogroup" aria-label={label}>
-        {options.map((o) => <button key={o.value} role="radio" aria-checked={o.value === value} aria-label={o.label} title={o.label} style={{ '--c': o.swatch ?? o.value } as CSSProperties} onClick={() => onChange(o.value)} />)}
+        {options.map((o) => <button key={o.value} role="radio" aria-checked={o.value === value} aria-label={o.label} title={o.label} style={{ '--rk-c': o.swatch ?? o.value } as CSSProperties} onClick={() => onChange(o.value)} />)}
       </div>
     </div>
   )
@@ -172,7 +172,7 @@ export function ColorRow({ label, hint, changed, value, onChange, onCommit }: Ro
     <label className="rk-row" title={hint} data-changed={changed || undefined}>
       <span className="rk-lab">{label}</span>
       <span className="rk-hex rk-mono">{value.replace('#', '').toUpperCase()}</span>
-      <span className="rk-colorwell" style={{ '--c': value } as CSSProperties}><input type="color" value={value} onChange={(e) => onChange(e.currentTarget.value)} onBlur={onCommit} /></span>
+      <span className="rk-colorwell" style={{ '--rk-c': value } as CSSProperties}><input type="color" value={value} onChange={(e) => onChange(e.currentTarget.value)} onBlur={onCommit} /></span>
     </label>
   )
 }

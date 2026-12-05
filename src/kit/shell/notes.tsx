@@ -211,3 +211,75 @@ export function Composer({ at, initial = '', placeholder = 'Leave a comment', on
 export function Presence({ agentBusy, children }: { agentBusy?: boolean; children?: ReactNode }) {
   return <>{children}<span className="rk-av rk-agent" data-busy={agentBusy || undefined} title={agentBusy ? 'The agent has notes to answer' : 'Agent'}><Sparkle className="rk-i" /></span></>
 }
+
+/**
+ * Notes for a tool, in one hook: the queue, the pins, the box a client writes in, and the Notes panel.
+ *
+ *   const notes = useNotes(params, { clock, client, tool, onTool: setTool, showPins: mode === 'notes', labelFor, onGo })
+ *   modes: [… { id: 'notes', label: 'Notes', badge: notes.open, panel: notes.panel }]
+ *   <Shell … presence={<Presence agentBusy={notes.agentBusy} />} clientAction={notes.clientAction} overlay={notes.overlay}
+ *     onCanvasClick={(e, at) => { if (notes.click(e, at)) return; … }} />
+ */
+export function useNotes(params: AnyParams, o: {
+  clock?: { time(): number }
+  /** the present view: a client's comments stay drafts and leave by link */
+  client: boolean
+  /** the current tool, and how to change it: notes are written with the tool whose id is 'comment' */
+  tool: string
+  onTool: (id: string) => void
+  /** draw every open note's pin (the Notes tab is showing); the comment tool always draws them */
+  showPins: boolean
+  /** "Pay · Total" for a target id */
+  labelFor: (target: string) => string
+  /** bring a note's target into view and show the Notes tab (the designer opened one, or just wrote one) */
+  onGo: (target: string | undefined) => void
+  /** what the share sheet calls the link a client sends */
+  title?: string
+}) {
+  const queue = useNoteQueue(params, o.clock)
+  const [active, setActive] = useState<string | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [composer, setComposer] = useState<{ id: string; x: number; y: number; text?: string } | null>(null)
+  const open = (n: NoteView) => { setActive(n.key); o.onGo(n.target) }
+
+  /** a click on the canvas: with the comment tool on something with data-layer it starts a note. True if it did. */
+  const click = (e: { target: EventTarget | null; clientX: number; clientY: number; currentTarget: Element }, at: { x: number; y: number }) => {
+    const el = o.tool === 'comment' ? (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-layer]') : null
+    if (!el?.dataset.layer) return false
+    const r = el.getBoundingClientRect()
+    const id = queue.add(el.dataset.layer, { x: +((e.clientX - r.left) / r.width).toFixed(3), y: +((e.clientY - r.top) / r.height).toFixed(3) }, o.client ? 'client' : undefined)
+    if (o.client) setComposer({ id, x: Math.min(at.x + 16, e.currentTarget.clientWidth - 264), y: at.y - 12 })
+    else { setActive(id); setEditing(id); o.onTool('select'); o.onGo(el.dataset.layer) }
+    return true
+  }
+
+  const mine = queue.notes.filter((n) => n.status === 'draft' && n.from === 'client')
+  const reopen = (n: NoteView) => {
+    const c = document.querySelector('.rk-canvas')?.getBoundingClientRect()
+    const b = n.target ? document.querySelector(`.rk-canvas [data-layer="${CSS.escape(n.target)}"]`)?.getBoundingClientRect() : undefined
+    if (c) setComposer({ id: n.key, text: n.text, x: Math.min((b?.right ?? c.left) - c.left + 28, c.width - 264), y: (b?.top ?? c.top) - c.top })
+  }
+  const send = async () => {
+    const url = queue.clientLink()
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try { await navigator.share({ title: o.title ? `Comments on ${o.title}` : 'Comments', url }); return } catch (err) { if ((err as Error)?.name === 'AbortError') return }
+    }
+    shellToast((await copyText(url)) ? 'Link copied. Send it to your designer.' : 'Couldn’t copy. Is the page focused?')
+  }
+
+  return {
+    queue,
+    open: queue.open,
+    agentBusy: queue.agentBusy,
+    click,
+    overlay: <>
+      {o.client
+        ? <Pins notes={mine} active={composer?.id ?? null} onPick={reopen} />
+        : (o.tool === 'comment' || o.showPins) && <Pins notes={queue.notes.filter((n) => n.status !== 'done')} active={active} onPick={open} />}
+      {composer && <Composer key={composer.id} at={composer} initial={composer.text} onDone={(text) => { if (text) queue.write(composer.id, text); else queue.drop(composer.id); setComposer(null) }} />}
+    </>,
+    panel: <NotesPanel queue={queue} labelFor={o.labelFor} active={active} onOpen={open} editing={editing} onEdit={setEditing} />,
+    /** for Shell's clientAction: appears once the client has written something */
+    clientAction: o.client && queue.clientCount ? { label: `Send ${queue.clientCount} ${queue.clientCount === 1 ? 'comment' : 'comments'}`, onSelect: send } : undefined,
+  }
+}

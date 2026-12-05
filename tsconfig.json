@@ -14,9 +14,11 @@
     "resolveJsonModule": true,
     "noEmit": true,
     "types": ["vite/client"],
-    "paths": { "@kit": ["./src/kit/index.ts"], "@kit/*": ["./src/kit/*"], "@/*": ["./src/*"] }
+    // "@/components/studio/*" is where the registry installs the kit in someone's project: the skill's starter imports it that way
+    "paths": { "@kit": ["./src/kit/index.ts"], "@kit/*": ["./src/kit/*"], "@/components/studio/*": ["./src/kit/*"], "@/*": ["./src/*"] }
   },
-  "include": ["src", "tests"],
+  // the starter is type-checked here so the file the skill hands out can never drift from the kit
+  "include": ["src", "tests", "skills/rueca-next/assets/starter"],
   // checked by tsconfig.notes-server.json instead: it imports with .ts extensions, as a nodenext config needs
   "exclude": ["src/kit/notes-server/vite.ts"]
 }

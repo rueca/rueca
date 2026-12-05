@@ -9,8 +9,7 @@
       "title": "Studio kit (everything)",
       "description": "The whole harness: schema → inspector, clock, surfaces, layout, stage, timeline, layers, palette, toasts and theme.",
       "dependencies": [
-        "@xyflow/react@^12.12.0",
-        "tailwindcss@^4.3.3"
+        "@xyflow/react@^12.12.0"
       ],
       "registryDependencies": [
         "https://rueca.dev/r/actions.json",
@@ -836,9 +835,9 @@
       "dependencies": [
         "@base-ui/react@^1.9.0",
         "@fontsource-variable/geist-mono@^5.3.0",
+        "@fontsource-variable/inter@^5.3.0",
         "lucide-react@^1.54.0",
         "react-grab@^0.2.0",
-        "tailwindcss@^4.3.3",
         "zustand@^5.0.15"
       ],
       "registryDependencies": [
@@ -854,6 +853,11 @@
           "path": "src/kit/shell/flow.ts",
           "type": "registry:lib",
           "target": "@components/studio/shell/flow.ts"
+        },
+        {
+          "path": "src/kit/shell/FlowStage.tsx",
+          "type": "registry:component",
+          "target": "@components/studio/shell/FlowStage.tsx"
         },
         {
           "path": "src/kit/shell/FlowWires.tsx",
@@ -899,6 +903,11 @@
           "path": "src/kit/shell/Shell.tsx",
           "type": "registry:component",
           "target": "@components/studio/shell/Shell.tsx"
+        },
+        {
+          "path": "src/kit/shell/tool.ts",
+          "type": "registry:lib",
+          "target": "@components/studio/shell/tool.ts"
         }
       ]
     },

@@ -169,7 +169,9 @@ const ensure = (name) => items.get(name) ?? items.set(name, { name, files: [], d
 for (const f of files) {
   const it = ensure(itemOf(f))
   const isCss = f.endsWith('.css')
-  const src = isCss ? registryTheme(read(f)) : read(f)
+  // theme.css is the 0.2 kit's Tailwind theme and is rewritten for a host app; any other stylesheet (the new shell's)
+  // is plain CSS imported by its own component, and ships as it is
+  const src = isCss && posix.basename(f) === 'theme.css' ? registryTheme(read(f)) : read(f)
   it.files.push({
     path: f,
     type: isCss ? 'registry:file' : f.endsWith('.tsx') ? 'registry:component' : 'registry:lib',

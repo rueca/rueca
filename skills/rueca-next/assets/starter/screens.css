@@ -1,0 +1,21 @@
+/* The artifact's own styles. Every value a control drives is a CSS variable with a default here. */
+/* Styled as if the tool weren't there: its own box model, font and colours. The tool resets nothing in here. */
+.app, .app * { box-sizing: border-box; }
+.app { --accent: #1f8a5b; --radius: 16px; --gap: 18px; --bg: #fff; --fg: #17201b; --muted: #6d7a72; --card: #f1f4f1; }
+.app[data-dark] { --bg: #101412; --fg: #eef3ef; --muted: #8e9b93; --card: #1b221e; }
+
+.app-frame { width: 336px; height: 692px; border: 8px solid #0c0c0c; border-radius: 48px; overflow: hidden; background: var(--bg); color: var(--fg);
+  font: 15px/1.4 "Inter Variable", system-ui, sans-serif; box-shadow: 0 0 0 1px rgba(128, 128, 128, .28), 0 18px 44px rgba(0, 0, 0, .16); /* the ring keeps the frame visible on a dark canvas */ }
+.app-screen { height: 100%; display: flex; flex-direction: column; gap: var(--gap); padding: 56px var(--gap) calc(var(--gap) + 12px); }
+.app-screen h1 { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 650; letter-spacing: -.02em; }
+.app-screen p { margin: 6px 0 0; color: var(--muted); }
+.app-hero { display: flex; flex-direction: column; padding-top: 48px; }
+.app-mark { width: 56px; height: 56px; margin-bottom: 20px; border-radius: calc(var(--radius) * .8); background: var(--accent); }
+.app-mark[data-ok] { border-radius: 50%; }
+.app-options { display: flex; flex-direction: column; gap: 10px; }
+.app-option { display: flex; flex-direction: column; padding: 14px; border-radius: var(--radius); background: var(--card); }
+.app-option[data-on] { box-shadow: inset 0 0 0 2px var(--accent); }
+.app-option span { color: var(--muted); font-size: 13px; }
+.app-grow { flex: 1; }
+.app-cta { height: 52px; flex: none; border: 0; border-radius: var(--radius); background: var(--accent); color: #fff; font: 600 16px "Inter Variable", system-ui, sans-serif; }
+.app-cta:active { transform: scale(.97); }

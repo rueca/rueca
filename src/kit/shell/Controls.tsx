@@ -1,6 +1,7 @@
 /* Controls: a params store's schema drawn as sections of rows. The kit picks the control from the data:
      number with min and max → slider row        number without → scrub row
-     select, every option a colour → swatches     select, up to 4 → segmented     more → menu     display 'tiles' → tiles
+     select, every option a colour → swatches     select, up to 3 → segmented     more → menu     display 'tiles' → tiles
+     (display 'segmented' forces segments; with four or more they take the whole row and the section title names them)
      boolean → switch     text → field     color → colour well
    Rows hidden by `when` don't render. A section shows its reset only when something in it is off its default. */
 import { useStore } from 'zustand'
@@ -34,8 +35,11 @@ export function Controls({ params, folders, also }: ControlsProps) {
           onChange={(x) => set(x, false)} onCommit={() => params.commit(label)} onReset={() => set(defaults[key], true)} />
       case 'select': {
         const opts = choices(def.options)
-        const Row = def.display === 'tiles' ? TilesRow : def.display === 'swatches' || opts.every((o) => o.swatch) ? SwatchRow : opts.length <= 4 && def.display !== 'dropdown' ? SegRow : SelectRow
-        return <Row key={key} {...base} value={v as string} options={opts} onChange={(x) => set(x, true)} />
+        const pick = (x: string) => set(x, true)
+        if (def.display === 'tiles') return <TilesRow key={key} {...base} value={v as string} options={opts} onChange={pick} />
+        if (def.display === 'swatches' || opts.every((o) => o.swatch)) return <SwatchRow key={key} {...base} value={v as string} options={opts} onChange={pick} />
+        if (def.display === 'segmented' || (opts.length <= 3 && def.display !== 'dropdown')) return <SegRow key={key} {...base} bare={opts.length > 3} value={v as string} options={opts} onChange={pick} />
+        return <SelectRow key={key} {...base} value={v as string} options={opts} onChange={pick} />
       }
       case 'boolean': return <ToggleRow key={key} {...base} value={!!v} onChange={(x) => set(x, true)} />
       case 'text': return <TextRow key={key} {...base} value={(v as string) ?? ''} placeholder={def.placeholder} onChange={(x) => set(x, false)} onCommit={() => params.commit(label)} />

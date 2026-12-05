@@ -36,9 +36,9 @@ export function MotionDock({ clock, lanes, total, caption }: { clock: Clock; lan
         <button className="rk-ib" title="Back to start" aria-label="Back to start" onClick={() => { clock.pause(); clock.seek(0) }}><SkipBack className="rk-i" /></button>
         <button className="rk-ib" title="Play  Space" aria-label={playing ? 'Pause' : 'Play'} onClick={() => clock.toggle()}>{playing ? <Pause className="rk-i" /> : <Play className="rk-i" />}</button>
         <button className="rk-ib" title="Loop" aria-label="Loop" aria-pressed={loops} onClick={() => clock.setState({ mode: loops ? 'once' : 'loop', loop: !loops })}><Repeat className="rk-i" /></button>
-        <span className="rk-time rk-mono"><span ref={time} style={{ color: 'var(--fg)' }}>0.00</span><span> / {(total / 1000).toFixed(2)}s</span></span>
+        <span className="rk-time rk-mono"><span ref={time} style={{ color: 'var(--rk-fg)' }}>0.00</span><span> / {(total / 1000).toFixed(2)}s</span></span>
         <span className="rk-sp" />
-        {caption && <span style={{ color: 'var(--fg-3)' }}>{caption}</span>}
+        {caption && <span style={{ color: 'var(--rk-fg-3)' }}>{caption}</span>}
       </div>
       <div className="rk-body">
         <div className="rk-names">{lanes.map((l) => <div key={l.id}>{l.label}</div>)}</div>

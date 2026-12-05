@@ -10,15 +10,23 @@ export interface FlowScreen { id: string; name: string }
 export interface FlowLink { from: string; /** the trigger: a data-hot or data-layer id inside `from` */ on: string; to: string; label?: string }
 export interface Flow { start: string; screens: FlowScreen[]; links: FlowLink[] }
 
-/** Checks a declaration and drops what can't work (a link to or from a screen that isn't there). */
+/**
+ * Checks a declaration and drops what can't work (a link to or from a screen that isn't there).
+ * The order the SCREENS are declared in is the order of the main path: when a screen has several links, the one to
+ * the earliest-declared screen ahead of it is "next", and the others are branches. So list the happy path first and
+ * side screens (errors, detours) after it; where a trigger sits on its screen doesn't matter.
+ */
 export function defineFlow(f: Flow): Flow {
   const ids = new Set(f.screens.map((s) => s.id))
+  const order = new Map(f.screens.map((s, i) => [s.id, i]))
   const links = f.links.filter((l) => {
     const ok = ids.has(l.from) && ids.has(l.to)
     if (!ok && import.meta.env?.DEV) console.warn(`[rueca] flow link ${l.from} → ${l.to} (on ${l.on}) names a screen that isn't declared`)
     return ok
   })
-  return { start: ids.has(f.start) ? f.start : f.screens[0]?.id ?? '', screens: f.screens, links }
+  // stable: links that tie keep the order they were given in
+  const byScreen = links.map((l, i) => ({ l, i })).sort((a, b) => order.get(a.l.from)! - order.get(b.l.from)! || order.get(a.l.to)! - order.get(b.l.to)! || a.i - b.i).map((x) => x.l)
+  return { start: ids.has(f.start) ? f.start : f.screens[0]?.id ?? '', screens: f.screens, links: byScreen }
 }
 
 export type FlowPlaces = Record<string, { col: number; row: number }>
