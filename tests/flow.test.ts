@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { rulerStep } from '@kit/shell/MotionDock'
 import { defineFlow, goesBack, layoutFlow, mainPath, nextFrom, transitionLanes, transitionLength, type Flow, type TransitionSpec } from '@kit/shell/flow'
 
 const screens = ['cart', 'address', 'pay', 'done', 'declined'].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }))
@@ -85,6 +86,14 @@ describe('motion between screens', () => {
     expect(transitionLength({ ...base, kind: 'fade' }, 9)).toBe(360)
     expect(transitionLength({ ...base, kind: 'none' }, 3)).toBe(0)
     expect(transitionLength(base, 0)).toBe(360)
+  })
+
+  it('keeps the timeline ruler readable however long the motion', () => {
+    expect(rulerStep(540)).toBe(200) // a screen arriving: 0, 0.2s, 0.4s, 0.6s
+    expect(rulerStep(2000)).toBe(200)
+    expect(rulerStep(8000)).toBe(1000) // an 8 s loop: nine ticks, not forty-one
+    expect(rulerStep(45_000)).toBe(5000)
+    for (const total of [0, 300, 2400, 8000, 60_000, 3_600_000]) expect(total / rulerStep(total)).toBeLessThanOrEqual(10)
   })
 
   it('draws lanes for it: one per piece when they rise, the two screens when they trade places, none for a cut', () => {
