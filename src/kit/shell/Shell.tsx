@@ -17,6 +17,7 @@ import '@fontsource-variable/geist-mono'
 import './shell.css'
 import { useHotkeys } from '../core/hotkeys'
 import { useTheme } from '../core/theme'
+import { roveKey } from './rows'
 
 export interface ShellMode { id: string; label: string; badge?: number; panel: ReactNode; /** docks under the canvas while this mode is on (a timeline) */ dock?: ReactNode }
 export interface ShellTool { id: string; label: string; icon: ReactNode; hotkey?: string; /** also offered to a client in the present view */ client?: boolean }
@@ -198,7 +199,8 @@ export function Shell(p: ShellProps) {
           <div className="rk-tabs">
             <div className="rk-segc" role="tablist" style={{ '--rk-n': p.modes.length, '--rk-i': p.modes.indexOf(mode) } as CSSProperties}>
               <i className="rk-hl" />
-              {p.modes.map((m) => <button key={m.id} role="tab" aria-selected={m.id === mode.id} onClick={() => p.onMode(m.id)}>{m.label}{!!m.badge && <i className="rk-badge">{m.badge}</i>}</button>)}
+              {p.modes.map((m, k) => <button key={m.id} role="tab" aria-selected={m.id === mode.id} tabIndex={m.id === mode.id ? 0 : -1} onClick={() => p.onMode(m.id)}
+                onKeyDown={(e) => roveKey(e, k, p.modes.length, (j) => p.onMode(p.modes[j].id))}>{m.label}{!!m.badge && <i className="rk-badge">{m.badge}</i>}</button>)}
             </div>
           </div>
           <div className="rk-panel" role="tabpanel" aria-label={mode.label}>{mode.panel}</div>

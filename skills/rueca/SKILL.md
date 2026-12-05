@@ -83,7 +83,7 @@ what it does in plain words. The kit picks the control from the line:
 | You write | The person gets |
 |---|---|
 | `p.number(16, { min, max, step, unit })` | A row that is the slider: drag anywhere, click to snap, type, arrow keys, double-click to reset |
-| `p.select(v, options)` | Up to three options: segments. More: a menu. An option is a string or `{ value, label?, hint?, swatch? }`; give every option a `swatch` and they become colour dots, named by `label` |
+| `p.select(v, options)` | Up to three short options: segments beside the name. Four or five that fit: segments across the row. More: a menu. An option is a string or `{ value, label?, hint?, swatch? }`; give every option a `swatch` and they become colour dots, named by `label` |
 | `p.boolean(false)` | A switch |
 | `p.text('…')` | A field |
 | `when: (v) => …` on a line | The row exists only while that is true |

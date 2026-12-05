@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { choiceKind } from '@kit/shell/Controls'
 import { rulerStep } from '@kit/shell/MotionDock'
 import { defineFlow, goesBack, layoutFlow, mainPath, nextFrom, transitionLanes, transitionLength, type Flow, type TransitionSpec } from '@kit/shell/flow'
 
@@ -101,5 +102,30 @@ describe('motion between screens', () => {
     expect(transitionLanes({ ...base, kind: 'push' }, pieces, 'Cart', 'Address')).toEqual([{ id: 'from', label: 'Cart leaves', start: 0, end: 360 }, { id: 'to', label: 'Address arrives', start: 0, end: 360 }])
     expect(transitionLanes({ ...base, kind: 'fade' }, pieces, undefined, 'Cart')).toEqual([{ id: 'to', label: 'Cart arrives', start: 0, end: 360 }])
     expect(transitionLanes({ ...base, kind: 'none' }, pieces)).toEqual([])
+  })
+})
+
+describe('how a select is drawn', () => {
+  it('puts up to three short choices beside the name', () => {
+    expect(choiceKind(['Phone', 'Web'], 'Frame')).toBe('beside')
+    expect(choiceKind(['Light', 'Dark'], 'Appearance')).toBe('beside')
+    expect(choiceKind(['Left', 'Centre', 'Right'], 'Align')).toBe('beside')
+  })
+  it('gives four or five short choices the whole row instead of hiding them in a menu', () => {
+    expect(choiceKind(['Disc', 'Wound', 'Hole', 'Off'], 'Wheels')).toBe('across')
+    expect(choiceKind(['None', 'Breathe', 'Wind', 'Tour'], 'Grow')).toBe('across')
+    expect(choiceKind(['XS', 'S', 'M', 'L', 'XL'], 'Size')).toBe('across')
+  })
+  it('moves three choices across the row when they would crowd the name', () => {
+    expect(choiceKind(['Top', 'Centre', 'Bottom'], 'Vertical position')).toBe('across')
+    expect(choiceKind(['Top left', 'Centred', 'Bottom right'], 'Position')).toBe('menu') // too long even across
+  })
+  it('opens a menu when the choices are many or long', () => {
+    expect(choiceKind(['Cart', 'Address', 'Pay', 'Done', 'Declined', 'Nowhere'], 'Goes to')).toBe('menu')
+    expect(choiceKind(['Order confirmed', 'Payment declined', 'Address', 'Cart'], 'Starts at')).toBe('menu')
+  })
+  it('does what the schema asks when it asks', () => {
+    expect(choiceKind(['Phone', 'Web'], 'Frame', 'dropdown')).toBe('menu')
+    expect(choiceKind(['Order confirmed', 'Payment declined', 'Address', 'Cart'], 'Starts at', 'segmented')).toBe('across')
   })
 })

@@ -49,7 +49,8 @@ the person's words.
 
 ## Rows beyond the starter
 
-`<Controls params folders also />` draws schema folders as sections. `also={(key, value) => ({ other: … })}` sets
+`<Controls params folders also reset />` draws schema folders as sections. `reset={false}` leaves Reset off the
+sections, for a store whose defaults mean nothing to the person (one item of a list). `also={(key, value) => ({ other: … })}` sets
 a second value with the first (a preset that also moves a duration).
 
 When a row isn't a schema line (it edits one entry of a map, like "how this screen arrives"), use the row
@@ -58,8 +59,8 @@ components directly inside a `<Section title changed onReset>`:
 | Component | For |
 |---|---|
 | `SliderRow` | a number; with `min` and `max` it is a slider, without it scrubs by `step` |
-| `SegRow` | two or three choices; `bare` gives four the whole row when the section title already names them |
-| `SelectRow` | more choices: the platform's own menu |
+| `SegRow` | a few choices in a track: up to three beside the name, four or more across the row with the name above (`wide`); `bare` drops the name when the section title already says it |
+| `SelectRow` | many choices: the whole row opens the platform's own menu |
 | `SwatchRow` | choices that are colours |
 | `TilesRow` | choices worth a picture and a line each (motion feels): give options an `icon` and a `hint` |
 | `ToggleRow`, `TextRow`, `ColorRow` | a switch, a field, a free colour |
