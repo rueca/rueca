@@ -1,5 +1,12 @@
 # Rueca kit — guide
 
+> **This documents the 0.2 kit (`@kit`).** The current kit is the shell in `src/kit/shell`, taught by
+> `skills/rueca`; this page covers the older components the remaining 0.2 example tools still use.
+> Removed on 5 Dec 2026 with the shells that needed them, and no longer in the repo although still
+> named below: `SplitPane`, `CompareSplit`, `useFitFrame`, the stage overlays (`CropOverlay` …),
+> `JobQueue` and `createJobRunner`, the charts, `EnvelopeEditor`, `Masonry`, `ParamSlider`,
+> `PresetGrid` and `Filmstrip`, `PromptBox`, `createZip`.
+
 The kit is the **harness**: the design-tool chrome around a prototype. The prototype (the
 *artifact*) can be anything — Canvas 2D, WebGL, vanilla three.js, SVG, DOM/React, an iframe.
 Import everything from `@kit`. A complete worked example: the Motion study shell

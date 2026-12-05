@@ -8,9 +8,8 @@
    1. Rename: if name / slug / repo / url changed since the last sync
       (.site-lock.json), rewrite them across the docs and the skill, and move
       skills/<old-slug> → skills/<new-slug>.
-   2. Skill assets: copy docs/KIT.md, src/kit/theme.css and
-      public/studio-bridge.js into the skill so it is self-contained.
-      Regenerate the example-shell table in references/layouts.md.
+   2. Skill: keep its `name` in step with the slug. The skill is written by hand and nothing is generated
+      into it. The notes route is copied to standalone/notes for pages with no build.
    3. Plugin: .claude-plugin/plugin.json + marketplace.json.
    4. Registry: registry.json + public/r/<item>.json (shadcn format, file
       contents inlined). Items and their dependencies are derived from the
@@ -74,20 +73,8 @@ write(LOCK, json(ident))
 const skillMd = read(`${SKILL}/SKILL.md`).replace(/^name: .*$/m, `name: ${site.slug}`)
 write(`${SKILL}/SKILL.md`, skillMd)
 
-const banner = (src) => `<!-- Copied from ${src} by \`npm run sync\`. Edit the source, not this file. -->\n\n`
-// KIT.md is split so agents load less: the core API, and the specialist components (§6b onward) on their own.
-const kitDoc = read('docs/KIT.md')
-const cut = kitDoc.search(/^## 6b\./m)
-if (cut < 0) throw new Error('docs/KIT.md: expected a "## 6b." heading to split kit-api / kit-components')
-const kitNote = `> In a project that installed the kit from the registry, \`@kit\` means \`@/components/studio\` ` +
-  `(or alias it). Live examples of every shell: ${site.url}/ · source: ${repoURL}/tree/main/src/shells\n\n`
-write(`${SKILL}/references/kit-api.md`, banner('docs/KIT.md') + kitNote + kitDoc.slice(0, cut).trimEnd() +
-  `\n\nSpecialist components (knob, layers, key/track timelines, data grid, curves, effect stack, …): \`references/kit-components.md\`.\n`)
-write(`${SKILL}/references/kit-components.md`, banner('docs/KIT.md §6b–') + kitNote + kitDoc.slice(cut))
-write(`${SKILL}/assets/theme.css`, `/* Copied from src/kit/theme.css by \`npm run sync\`. */\n` + read('src/kit/theme.css'))
-write(`${SKILL}/assets/studio-bridge.js`, read('public/studio-bridge.js'))
-// the notes route for static pages: scripts/notes-server.mjs runs this copy with Node's own TypeScript stripping
-write(`${SKILL}/assets/notes-handler.ts`, `// Copied from src/kit/notes-server/handler.ts by \`npm run sync\`. Edit the source, not this file.\n` + read('src/kit/notes-server/handler.ts'))
+// the notes route for pages with no build: standalone/notes/notes-server.mjs runs this copy with Node's own TypeScript stripping
+write('standalone/notes/notes-handler.ts', `// Copied from src/kit/notes-server/handler.ts by \`npm run sync\`. Edit the source, not this file.\n` + read('src/kit/notes-server/handler.ts'))
 
 const metaField = (src, k) => src.match(new RegExp(`${k}:\\s*(['"\`])((?:\\\\.|(?!\\1).)*)\\1`))?.[2]
 // The <Studio layout> a shell actually uses, read from its source (meta copy is for people; this is for agents).
@@ -99,12 +86,6 @@ const shells = readdirSync(r('src/shells'))
   .filter((d) => existsSync(r('src/shells', d, 'meta.ts')) && existsSync(r('src/shells', d, 'index.tsx')))
   .map((d) => { const s = read(`src/shells/${d}/meta.ts`); return { id: metaField(s, 'id') ?? d, name: metaField(s, 'name') ?? d, archetype: metaField(s, 'archetype') ?? '', layout: studioLayout(d), order: +(s.match(/order:\s*(\d+)/)?.[1] ?? 99) } })
   .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
-const table = ['| Shell | Archetype | Studio layout | Live | Source |', '|---|---|---|---|---|',
-  ...shells.map((s) => `| ${s.name} | ${s.archetype} | ${s.layout} | [open](${site.url}/#/${s.id}) | [src/shells/${s.id}](${repoURL}/tree/main/src/shells/${s.id}) |`)].join('\n')
-const layouts = read(`${SKILL}/references/layouts.md`)
-  .replace(/(<!-- shells:start[^>]*-->)[\s\S]*?(<!-- shells:end -->)/, `$1\n${table}\n$2`)
-write(`${SKILL}/references/layouts.md`, layouts)
-
 /* 3 ── Claude Code plugin ──────────────────────────────────────────────── */
 const author = { name: site.author.name, ...(site.author.url ? { url: site.author.url } : {}) }
 const keywords = ['design-tools', 'prototyping', 'inspector', 'timeline', 'motion', 'shadcn', 'skills']

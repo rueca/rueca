@@ -50,9 +50,9 @@ export const hero = {
   lede: `${site.name} teaches your agent to wrap what you’ve already built in a design tool: inspector, timeline, layers, export and a client view.`,
 }
 
-export const HERO_SHELLS = ['animate', 'shader', 'scene']
+export const HERO_SHELLS = ['checkout', 'animate', 'flows']
 /** On a phone the hero shows this one instead, in its client view. */
-export const HERO_PHONE_SHELL = 'shader' // its ?client view: the gradient full-bleed with looks, Shuffle and Download
+export const HERO_PHONE_SHELL = 'checkout' // its client view: the prototype to walk through and comment on
 /** The shell rail shows these six (the gallery's first six by `order`); the rest sit behind its "see all" card. */
 export const RAIL_SHELLS = ['motion', 'dropin', 'ui-design'] // three that aren't in the hero; the index card lists the rest
 

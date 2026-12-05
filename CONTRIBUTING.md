@@ -40,17 +40,17 @@ the client view or the landing page, at **375px wide**.
 2. Build it from the kit (`@kit`). Start from the closest existing shell.
 3. Follow the rules in `docs/KIT.md` §1: tokens only, no hex in chrome, sentence case,
    one accent on state, every drag has a typed alternative.
-4. `npm run qa <id>` writes its gallery thumbnails and audits it. `npm run sync` adds it
-   to the skill's shell table.
+4. `npm run qa <id>` writes its gallery thumbnails and audits it.
 
-A shell should stand in for a *kind* of tool nobody has covered yet (see the archetype
-table in `skills/rueca/references/layouts.md`). Open a "New shell" issue
-first if you're unsure.
+Rueca is for app and web prototypes, flows and interface motion. A new example should show one of
+those on the shell in `src/kit/shell` (`src/shells/checkout` is the model). Open a "New shell"
+issue first if you're unsure.
 
 ## Changing the kit
 
-- Keep the public surface in `src/kit/index.ts`, and update `docs/KIT.md` in the same
-  change — it is copied into the skill as `references/kit-api.md`.
+- The current kit is `src/kit/shell`, with one public surface, `src/kit/shell/index.ts`. When you add to it,
+  say so in `skills/rueca/references/shell.md` in the same change. (`src/kit/index.ts` and `docs/KIT.md` are
+  the 0.2 kit's.)
 - Kit files import each other with **relative paths** only (never `@kit` or `@/`
   inside `src/kit/`), so they still work after the registry copies them into someone
   else's project.
@@ -64,12 +64,14 @@ first if you're unsure.
 
 - `SKILL.md` stays lean — the workflow, the non-negotiables and an index of
   references. Detail goes in `references/`. Keep `SKILL.md` well under 500 lines.
-- Every rule should come from something that actually went wrong or a convention
-  verified in a reference tool. Add new gotchas to `references/gotchas.md` with the
-  symptom first.
-- **Don't edit generated files**: `references/kit-api.md`, `assets/theme.css`,
-  `assets/studio-bridge.js` and the shell table in `references/layouts.md` are
-  overwritten by `npm run sync`. Edit their sources.
+- Every rule should come from something that actually went wrong, or a convention
+  verified in a reference tool. If an agent got it wrong, fix the kit first so the rule isn't
+  needed; add words to the skill only when the kit can't carry it.
+- The skill is written by hand; `npm run sync` only keeps its `name` in step. The starter in
+  `assets/starter/` is type-checked with the kit (`npm run check`), so change the two together.
+- When you change the skill, test it the way it was written: follow it by hand in a fresh
+  `npm create vite` project, then give a fresh agent only the skill folder and a real request,
+  and ask it to report every unclear point.
 - Frontmatter follows the [Agent Skills spec](https://agentskills.io/specification):
   `name` matches the folder, `description` ≤ 1024 characters.
 

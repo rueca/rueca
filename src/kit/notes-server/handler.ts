@@ -16,7 +16,7 @@
    server): `if (await handle(req, res)) return` before your own routes, and
    before any body parser (or it reads the body the parser already took).
    A static page with no server of its own: the standalone notes server
-   (skills/rueca/scripts/notes-server.mjs) runs this on its own port with
+   (standalone/notes/notes-server.mjs) runs this on its own port with
    `cors: 'local'`, so a page on another localhost port can reach it.
 
    Dev only. It writes into the project, so it guards the door:

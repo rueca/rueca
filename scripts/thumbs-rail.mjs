@@ -84,7 +84,7 @@ for (const id of shells) {
 
 // The phone hero shows a shell's client view (content.ts HERO_PHONE_SHELL); its stand-in while the live
 // frame loads is that view too, at the phone frame's tallest shape (w × 1.55, capped at 680), not the desktop tool
-const CLIENT = ['shader']
+const CLIENT = ['checkout']
 mkdirSync('public/thumbs/client', { recursive: true })
 const phone = await browser.newContext({ viewport: { width: 440, height: 680 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 const pp = await phone.newPage()

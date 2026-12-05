@@ -14,7 +14,6 @@
       "registryDependencies": [
         "https://rueca.dev/r/actions.json",
         "https://rueca.dev/r/button.json",
-        "https://rueca.dev/r/charts.json",
         "https://rueca.dev/r/chip-input.json",
         "https://rueca.dev/r/code-block.json",
         "https://rueca.dev/r/color.json",
@@ -24,23 +23,17 @@
         "https://rueca.dev/r/detent.json",
         "https://rueca.dev/r/dialog.json",
         "https://rueca.dev/r/easing.json",
-        "https://rueca.dev/r/envelope.json",
         "https://rueca.dev/r/error-boundary.json",
         "https://rueca.dev/r/inline-text.json",
         "https://rueca.dev/r/inspector.json",
-        "https://rueca.dev/r/jobs.json",
         "https://rueca.dev/r/key-button.json",
         "https://rueca.dev/r/knob.json",
         "https://rueca.dev/r/layers.json",
         "https://rueca.dev/r/layout-fields.json",
-        "https://rueca.dev/r/masonry.json",
         "https://rueca.dev/r/notes.json",
         "https://rueca.dev/r/notes-server.json",
         "https://rueca.dev/r/oklch.json",
         "https://rueca.dev/r/palette.json",
-        "https://rueca.dev/r/param-slider.json",
-        "https://rueca.dev/r/preset-grid.json",
-        "https://rueca.dev/r/prompt-box.json",
         "https://rueca.dev/r/quick-add.json",
         "https://rueca.dev/r/scrub.json",
         "https://rueca.dev/r/shell.json",
@@ -125,25 +118,6 @@
           "path": "src/kit/ui/button.tsx",
           "type": "registry:component",
           "target": "@components/studio/ui/button.tsx"
-        }
-      ]
-    },
-    {
-      "name": "charts",
-      "type": "registry:component",
-      "title": "Charts",
-      "description": "Charts — part of the Rueca kit.",
-      "dependencies": [],
-      "registryDependencies": [
-        "https://rueca.dev/r/core.json",
-        "https://rueca.dev/r/scrub.json",
-        "https://rueca.dev/r/tooltip.json"
-      ],
-      "files": [
-        {
-          "path": "src/kit/ui/charts.tsx",
-          "type": "registry:component",
-          "target": "@components/studio/ui/charts.tsx"
         }
       ]
     },
@@ -339,11 +313,6 @@
           "path": "src/kit/core/video.ts",
           "type": "registry:lib",
           "target": "@components/studio/core/video.ts"
-        },
-        {
-          "path": "src/kit/core/zip.ts",
-          "type": "registry:lib",
-          "target": "@components/studio/core/zip.ts"
         }
       ]
     },
@@ -435,24 +404,6 @@
       ]
     },
     {
-      "name": "envelope",
-      "type": "registry:component",
-      "title": "Envelope",
-      "description": "Envelope — part of the Rueca kit.",
-      "dependencies": [],
-      "registryDependencies": [
-        "https://rueca.dev/r/core.json",
-        "https://rueca.dev/r/scrub.json"
-      ],
-      "files": [
-        {
-          "path": "src/kit/ui/envelope.tsx",
-          "type": "registry:component",
-          "target": "@components/studio/ui/envelope.tsx"
-        }
-      ]
-    },
-    {
       "name": "error-boundary",
       "type": "registry:component",
       "title": "Error Boundary",
@@ -517,27 +468,6 @@
           "path": "src/kit/inspector/label-fit.tsx",
           "type": "registry:component",
           "target": "@components/studio/inspector/label-fit.tsx"
-        }
-      ]
-    },
-    {
-      "name": "jobs",
-      "type": "registry:component",
-      "title": "Jobs",
-      "description": "Jobs — part of the Rueca kit.",
-      "dependencies": [
-        "lucide-react@^1.54.0",
-        "zustand@^5.0.15"
-      ],
-      "registryDependencies": [
-        "https://rueca.dev/r/core.json",
-        "https://rueca.dev/r/tooltip.json"
-      ],
-      "files": [
-        {
-          "path": "src/kit/system/jobs.tsx",
-          "type": "registry:component",
-          "target": "@components/studio/system/jobs.tsx"
         }
       ]
     },
@@ -622,23 +552,6 @@
           "path": "src/kit/ui/layout-fields.tsx",
           "type": "registry:component",
           "target": "@components/studio/ui/layout-fields.tsx"
-        }
-      ]
-    },
-    {
-      "name": "masonry",
-      "type": "registry:component",
-      "title": "Masonry",
-      "description": "Masonry — part of the Rueca kit.",
-      "dependencies": [],
-      "registryDependencies": [
-        "https://rueca.dev/r/core.json"
-      ],
-      "files": [
-        {
-          "path": "src/kit/ui/masonry.tsx",
-          "type": "registry:component",
-          "target": "@components/studio/ui/masonry.tsx"
         }
       ]
     },
@@ -729,63 +642,6 @@
           "path": "src/kit/system/palette.tsx",
           "type": "registry:component",
           "target": "@components/studio/system/palette.tsx"
-        }
-      ]
-    },
-    {
-      "name": "param-slider",
-      "type": "registry:component",
-      "title": "Param Slider",
-      "description": "Param Slider — part of the Rueca kit.",
-      "dependencies": [
-        "@base-ui/react@^1.9.0"
-      ],
-      "registryDependencies": [
-        "https://rueca.dev/r/core.json",
-        "https://rueca.dev/r/inspector.json",
-        "https://rueca.dev/r/scrub.json"
-      ],
-      "files": [
-        {
-          "path": "src/kit/ui/param-slider.tsx",
-          "type": "registry:component",
-          "target": "@components/studio/ui/param-slider.tsx"
-        }
-      ]
-    },
-    {
-      "name": "preset-grid",
-      "type": "registry:component",
-      "title": "Preset Grid",
-      "description": "Preset Grid — part of the Rueca kit.",
-      "dependencies": [
-        "lucide-react@^1.54.0"
-      ],
-      "registryDependencies": [
-        "https://rueca.dev/r/core.json"
-      ],
-      "files": [
-        {
-          "path": "src/kit/ui/preset-grid.tsx",
-          "type": "registry:component",
-          "target": "@components/studio/ui/preset-grid.tsx"
-        }
-      ]
-    },
-    {
-      "name": "prompt-box",
-      "type": "registry:component",
-      "title": "Prompt Box",
-      "description": "Prompt Box — part of the Rueca kit.",
-      "dependencies": [],
-      "registryDependencies": [
-        "https://rueca.dev/r/core.json"
-      ],
-      "files": [
-        {
-          "path": "src/kit/ui/prompt-box.tsx",
-          "type": "registry:component",
-          "target": "@components/studio/ui/prompt-box.tsx"
         }
       ]
     },
@@ -996,29 +852,14 @@
       ],
       "files": [
         {
-          "path": "src/kit/stage/CompareSplit.tsx",
-          "type": "registry:component",
-          "target": "@components/studio/stage/CompareSplit.tsx"
-        },
-        {
           "path": "src/kit/stage/ContextBar.tsx",
           "type": "registry:component",
           "target": "@components/studio/stage/ContextBar.tsx"
         },
         {
-          "path": "src/kit/stage/fit-frame.ts",
-          "type": "registry:lib",
-          "target": "@components/studio/stage/fit-frame.ts"
-        },
-        {
           "path": "src/kit/stage/Guides.tsx",
           "type": "registry:component",
           "target": "@components/studio/stage/Guides.tsx"
-        },
-        {
-          "path": "src/kit/stage/overlays.tsx",
-          "type": "registry:component",
-          "target": "@components/studio/stage/overlays.tsx"
         },
         {
           "path": "src/kit/stage/snap.ts",
@@ -1075,11 +916,6 @@
           "path": "src/kit/layout/ClientView.tsx",
           "type": "registry:component",
           "target": "@components/studio/layout/ClientView.tsx"
-        },
-        {
-          "path": "src/kit/layout/SplitPane.tsx",
-          "type": "registry:component",
-          "target": "@components/studio/layout/SplitPane.tsx"
         },
         {
           "path": "src/kit/layout/Studio.tsx",

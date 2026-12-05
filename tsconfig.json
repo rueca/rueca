@@ -18,7 +18,7 @@
     "paths": { "@kit": ["./src/kit/index.ts"], "@kit/*": ["./src/kit/*"], "@/components/studio/*": ["./src/kit/*"], "@/*": ["./src/*"] }
   },
   // the starter is type-checked here so the file the skill hands out can never drift from the kit
-  "include": ["src", "tests", "skills/rueca-next/assets/starter"],
+  "include": ["src", "tests", "skills/rueca/assets/starter"],
   // checked by tsconfig.notes-server.json instead: it imports with .ts extensions, as a nodenext config needs
   "exclude": ["src/kit/notes-server/vite.ts"]
 }
