@@ -34,17 +34,17 @@ Then ask for a prototype, a playground or "a tool to tune this". Update with
 npx skills add rueca/rueca
 ```
 
-**Just the kit** (React 19 + Tailwind v4, via the shadcn CLI)
+**Just the kit** (React 19, via the shadcn CLI; Tailwind is not needed)
 
-Needs a React project with Tailwind v4 that's already set up for shadcn. Starting fresh
-with Vite? Follow [shadcn's Vite guide](https://ui.shadcn.com/docs/installation/vite)
-first: it adds the `@` import alias and runs `npx shadcn@latest init`. Adding it to an existing app
-that has no `components.json`? Don't run `init` there (it rewrites your main CSS): write the small
-`components.json` from the [install guide](skills/rueca/references/install.md) instead.
+Needs a React project with the `@` import alias and a `components.json`. Step 1 of the
+[skill](skills/rueca/SKILL.md) has both, in the order that works. Don't run `shadcn init` in an
+existing app: it rewrites your main CSS.
 
 ```bash
-npx shadcn@latest add https://rueca.dev/r/studio.json
+npx shadcn@latest add https://rueca.dev/r/shell.json https://rueca.dev/r/notes-server.json
 ```
+
+Then copy the starter from [`skills/rueca/assets/starter`](skills/rueca/assets/starter) and change it.
 
 Or one piece at a time — `theme`, `core`, `inspector`, `timeline`, `stage`, `layers`,
 `scrub`, `color`, `palette`… Each pulls what it needs. The full list is at
@@ -98,9 +98,12 @@ The full API is in [`docs/KIT.md`](docs/KIT.md).
 
 | Path | What |
 |---|---|
-| `skills/rueca/` | The agent skill — a lean `SKILL.md` plus reference files it loads only when needed |
-| `src/kit/` | The kit: schema, param store, clock, surfaces, inspector, timeline, layers, stage, palette |
-| `src/shells/` | Example tools, each a different kind of instrument built from the same kit |
+| `skills/rueca/` | The agent skill: a short `SKILL.md`, three reference files it loads only when needed, and a starter tool to copy |
+| `src/kit/shell/` | The kit: one docked shell, control rows, flows, motion and notes |
+| `src/kit/core/` | The engine underneath: schema, param store, undo, share links, clock, notes |
+| `src/kit/` (the rest) | The 0.2 components, still used by the older example tools |
+| `src/shells/` | Example tools. `checkout` is the one built on the new shell |
+| `standalone/notes/` | The notes loop for a page with no build step |
 | `src/landing/` | The landing page |
 | `src/site.config.ts` | The product's name, repo and URL — the one place they live |
 | `public/studio-bridge.js` | The drop-in bridge |

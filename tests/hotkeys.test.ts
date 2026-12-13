@@ -61,6 +61,18 @@ describe('dispatcher', () => {
     expect(two).not.toHaveBeenCalled()
     expect(del).not.toHaveBeenCalled()
   })
+  it('lets letters through a focused slider: P right after a drag still picks', () => {
+    const pick = vi.fn(), two = vi.fn()
+    bind({ p: pick, '2': two })
+    const row = document.createElement('div')
+    row.setAttribute('role', 'slider')
+    row.tabIndex = 0
+    document.body.append(row)
+    key('keydown', 'p', row)
+    key('keydown', '2', row)
+    expect(pick).toHaveBeenCalledTimes(1)
+    expect(two).not.toHaveBeenCalled()
+  })
   it('never fires while typing in an input', () => {
     const t = vi.fn()
     bind({ t })

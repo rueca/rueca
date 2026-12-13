@@ -202,6 +202,20 @@ describe('notes handler', () => {
     await handle(post({ kind: 'values', snapshot }, { origin: 'http://localhost:4387', 'sec-fetch-site': 'same-site' }), c.r)
     expect(c.out.status).toBe(403)
   })
+  it('keeps where a pinned thing lives in the code, and only the known fields of it', async () => {
+    const a = res()
+    const source = { component: 'PayButton', file: 'src/screens/Pay.tsx', line: 42, column: 6, selector: '[data-layer="pay.cta"]', junk: 'x', huge: 'y'.repeat(1000) }
+    await handle(post({ kind: 'comment', text: 'pill please', anchor: { on: 'artboard', x: 0.5, y: 0.5, target: 'pay.cta', source }, snapshot }), a.r)
+    expect(a.out.status).toBe(201)
+    expect(a.json().anchor).toEqual({ on: 'artboard', x: 0.5, y: 0.5, target: 'pay.cta', source: { component: 'PayButton', file: 'src/screens/Pay.tsx', line: 42, column: 6, selector: '[data-layer="pay.cta"]' } })
+    const b = res()
+    await handle(post({ kind: 'comment', text: 'no source', anchor: { on: 'artboard', x: 0.5, y: 0.5, source: { line: -3, file: '' } }, snapshot }), b.r)
+    expect(b.json().anchor).toEqual({ on: 'artboard', x: 0.5, y: 0.5 })
+    const c = res()
+    await handle(post({ kind: 'comment', text: 'bad', anchor: { on: 'artboard', x: 0.5, y: 0.5, source: 'Pay.tsx:42' }, snapshot }), c.r)
+    expect(c.out.status).toBe(400)
+  })
+
   it('stores only the anchor fields the format defines', async () => {
     const a = res()
     await handle(post({ kind: 'comment', text: 'x', anchor: { on: 'artboard', x: 0.1, y: 0.2, extra: 'y'.repeat(1000) }, snapshot }), a.r)

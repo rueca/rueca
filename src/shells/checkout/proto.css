@@ -1,0 +1,66 @@
+/* The sample prototype. Not chrome: its look is driven by the values on .ck */
+.ck{--accent:#1b1b1a;--r:14px;--gap:16px;--ts:1}
+:where(.ck *){box-sizing:border-box;margin:0}
+.ck-i{width:14px;height:14px;flex:none}
+
+.ck-device{--app-bg:#fff;--app-fg:#171716;--app-mu:#7b7b76;--app-card:#f4f4f1;--app-line:rgba(0,0,0,.09);
+  width:336px;height:692px;border:8px solid #0c0c0c;border-radius:48px;background:var(--app-bg);color:var(--app-fg);overflow:hidden;position:relative;flex:none;display:flex;flex-direction:column;
+  font:450 calc(14px*var(--ts))/1.4 InterVariable,"Inter Variable",-apple-system,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.08),0 18px 44px rgba(0,0,0,.14)}
+.ck[data-app=dark] .ck-device{--app-bg:#121211;--app-fg:#f0f0ec;--app-mu:#8f8f8a;--app-card:#1f1f1d;--app-line:rgba(255,255,255,.1)}
+.ck-device .ck-status{height:46px;flex:none;display:flex;align-items:flex-end;justify-content:space-between;padding:0 26px 6px;font:600 13px/1 InterVariable,"Inter Variable",sans-serif}
+.ck-device .ck-status .ck-isl{position:absolute;left:50%;top:9px;width:92px;height:26px;margin-left:-46px;border-radius:14px;background:#0c0c0c}
+.ck-device .ck-status .ck-ic{display:flex;gap:5px}.ck-device .ck-status .ck-i{stroke-width:2.25}
+.ck-device .ck-bar{display:none}
+.ck[data-frame=web] .ck-device{width:760px;height:620px;border:1px solid var(--app-line);border-radius:12px}
+.ck[data-frame=web] .ck-device .ck-status{display:none}
+.ck[data-frame=web] .ck-device .ck-bar{display:flex;align-items:center;gap:6px;height:38px;flex:none;padding:0 12px;border-bottom:1px solid var(--app-line);color:var(--app-mu)}
+.ck-device .ck-bar u{width:10px;height:10px;border-radius:50%;background:var(--app-line)}
+.ck-device .ck-bar span{margin:0 auto;height:22px;padding:0 60px;border-radius:6px;background:var(--app-card);font:450 11px/22px InterVariable,"Inter Variable",sans-serif}
+.ck[data-frame=web] .ck-screen{width:440px;margin:0 auto;padding-top:28px}
+.ck-screen{flex:1;display:flex;flex-direction:column;gap:var(--gap);padding:10px var(--gap) calc(var(--gap) + 12px);min-height:0}
+.ck-screen h1{font-size:1.72em;line-height:1.15;font-weight:650;letter-spacing:-.02em}
+.ck-screen .ck-mu{color:var(--app-mu)}
+.ck-screen em{font-style:normal;font-variant-numeric:tabular-nums}
+.ck-l{border-radius:var(--r);padding:var(--pad,0px)}
+.ck-l[data-card]{background:var(--app-card);padding:var(--pad,var(--gap))}
+.ck-l[data-off]{display:none}
+.ck-hdr{display:flex;align-items:baseline;justify-content:space-between;padding-top:6px}
+.ck-items{display:flex;flex-direction:column;gap:calc(var(--gap)*.75)}
+.ck-item{display:flex;align-items:center;gap:12px}
+.ck-item .ck-pic{width:56px;height:56px;border-radius:calc(var(--r)*.7);background:var(--c);flex:none}
+.ck-item div{flex:1;display:flex;flex-direction:column}.ck-item b{font-weight:600}
+.ck-kvs{display:flex;flex-direction:column;gap:8px}
+.ck-kv{display:flex;justify-content:space-between;color:var(--app-mu)}
+.ck-kv.ck-tot{color:var(--app-fg);font-weight:650;font-size:1.1em;padding-top:8px;border-top:1px solid var(--app-line)}
+.ck-grow{flex:1}
+.ck-cta{height:var(--h,52px);border-radius:var(--cr,var(--r));background:var(--accent);color:#fff;font:600 1.05em InterVariable,"Inter Variable",sans-serif;text-align:center;flex:none;transition:transform .12s cubic-bezier(.2,0,0,1);padding:0}
+.ck[data-app=dark] .ck-cta{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.ck-fields{display:flex;flex-direction:column;gap:12px}
+.ck-fld{display:flex;flex-direction:column;gap:2px;padding-bottom:10px;border-bottom:1px solid var(--app-line)}
+.ck-fld:last-child{border:0;padding:0}.ck-fld span{font-size:.82em;color:var(--app-mu)}.ck-fld b{font-weight:550}
+.ck-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;border:0;padding:0}
+.ck-opts{display:flex;flex-direction:column;gap:8px}
+.ck-opt{display:flex;align-items:center;gap:10px;padding:12px;border-radius:calc(var(--r)*.85);box-shadow:inset 0 0 0 1px var(--app-line)}
+.ck-opt.ck-on{box-shadow:inset 0 0 0 2px var(--accent)}
+.ck-opt i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--app-mu);flex:none}
+.ck-opt.ck-on i{box-shadow:inset 0 0 0 5px var(--accent)}
+.ck-opt div{flex:1;display:flex;flex-direction:column}.ck-opt b{font-weight:600}
+.ck-cardv{height:150px;border-radius:var(--r);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 86%,#fff),var(--accent));color:#fff;padding:16px!important;display:flex;flex-direction:column;justify-content:space-between}
+.ck-cardv .ck-num{font:500 1.2em "Geist Mono Variable",monospace;letter-spacing:.06em}
+.ck-cardv .ck-rowx{display:flex;justify-content:space-between;font-size:.86em;opacity:.85}
+.ck-okb{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding-top:56px!important}
+.ck-okb .ck-ok{width:64px;height:64px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}.ck-okb .ck-ok .ck-i{width:28px;height:28px;stroke-width:2.25}
+
+.rk[data-tool=select] .ck-cta:active,.rk[data-present] .ck-cta:active{transform:scale(var(--press,.97))}
+:where(.ck button){font:inherit;border:0;cursor:default}
+.rk[data-theme=dark] .ck-device{box-shadow:0 0 0 1px rgba(255,255,255,.12),0 18px 44px rgba(0,0,0,.5)}
+
+/* flow map: screens on a grid (columns are steps from the start), wires in the gaps */
+.ck{position:relative}
+/* the screen being left, held over the one arriving while they trade places */
+/* small things you tap */
+.ck-hdr{position:relative}
+.ck-back{display:grid;place-items:center;width:1.9em;height:1.9em;margin:0 .5em 0 -.45em;border-radius:50%;align-self:center;color:var(--app-fg)}
+.ck-back .ck-i{width:1.25em;height:1.25em;stroke-width:2.25}
+.ck-hdr h1{flex:1}
+.ck-no .ck-ok{background:var(--app-card);color:var(--app-fg)}

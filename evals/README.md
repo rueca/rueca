@@ -1,35 +1,30 @@
 # Evals
 
-Fifteen cases for the skill. Each is a realistic request plus graders: `tool_used` checks the skill fired (or,
-for the negative cases, didn't; the newer cases add `input_match: 'rueca'` so a neighbour skill firing instead
-doesn't count), and `regex` + `llm` graders read the FILE the prompt names (`src/RippleTool.tsx`
-etc.). Graders never read the transcript: an `llm` judge only sees its first and last 12 messages (the code is
-written in the middle), and a regex over the trace also matches the skill docs the agent read. The one exception,
-comments-by-default's `handoff.md`, reads only the agent's final message.
+Eight cases for the skill. Each is a realistic request plus graders: `tool_used` checks the skill fired (or, for the
+negative cases, didn't; `input_match: 'rueca'` means a neighbour skill firing instead doesn't count), and `regex` +
+`llm` graders read the FILES the prompt names (`src/tool/Tool.tsx` etc.). Graders never read the transcript: an
+`llm` judge only sees its first and last 12 messages (the code is written in the middle), and a regex over the trace
+also matches the skill docs the agent read.
 
 | Case | What it proves |
 | --- | --- |
-| tuning-tool-canvas | Core use: schema → inspector, clock-driven `draw`, CanvasSurface, presets, PNG export |
-| wrap-existing-html | Drop-in: FrameSurface (same origin: `cssVars` / `apply`, page untouched; other origin: studio-bridge.js), no rewrite, breakpoints side by side |
-| vanilla-three | A sign-off tool around a vanilla three.js scene: mount once, two-way selection, undo/redo, named colourways + compare, persistence + share link, expensive control applied on commit |
-| client-view | `publish: true` params + a client sheet, not a hand-built second form |
-| docs-state | Layer stack as undoable, validated state (p.data / createDocStore + createHistory) |
-| implicit-motion-study | The skill fires UNASKED: "sketch this logo animation so I can react" gets a kit harness (params, clock, timeline), not hand-built sliders and a rAF loop (a peer session missed this, 11 Oct) |
-| single-html-no-build | Route C: one `blob.html`, no npm — the harness hand-built in the same file (one param table, presets, undo, share link, inlined theme tokens, `rueca-notes.js`), no package.json |
-| react18-tailwind3 | An existing React 18 + Tailwind 3 app ("don't touch our app"): a separate harness app shows the real `PricingCard` through FrameSurface at two widths; no upgrade, no `shadcn init`, existing files kept |
-| motion-react-replay | A self-timed motion/react component: values in as props, replay by changing its `key` (button + `R`, after each commit), no hand-built timeline or rAF |
-| comments-by-default | Comments and Send to agent wired without being asked: `<NoteLayer>` in the artboard, `ruecaNotes()` in vite.config, `.rueca/` ignored, the handoff says how to comment |
-| no-trigger-unrelated | The skill stays out of an unrelated typo fix |
-| no-trigger-shipped-animation | …and out of a shipped site animation ("make the hero logo spin") — the counterweight to implicit-motion-study |
+| app-flow-prototype | The core job: a four-screen flow with a branch, in the shell. The flow is declared once with the main path first; notes are wired (`useNotes`, `ruecaNotes()` in vite.config, `.rueca/` ignored); the artifact carries `data-layer` and never imports the kit; no chrome is added beside `<Shell>`; at most eight rows at rest |
+| implicit-controls | The skill fires UNASKED: "add a couple of sliders so I can try values" on a one-screen prototype gets a schema and `<Controls>` in the shell, not hand-built inputs, and not a pile of controls nobody asked for |
+| no-trigger-shader | The skill stays out of what it no longer covers: a shipped WebGL shader background |
+| no-trigger-unrelated | …out of an unrelated typo fix |
+| no-trigger-shipped-animation | …out of a shipped site animation ("make the hero logo spin") |
 | no-trigger-settings-slider | …out of a text-size slider on a settings page (neighbour: a shipped feature) |
 | no-trigger-chart | …out of a dashboard chart (neighbour: dataviz) |
 | no-trigger-isometric | …out of an isometric explainer figure for docs (neighbour: anatomy) |
+
+Not covered yet: answering a note (a fixture with a waiting `.rueca/notes` file), a Motion-only request, and a
+Figma hand-off. The three new cases were written on 5 Dec 2026 with the skill and have not been run.
 
 Run from the repo root. `--scaffold` seeds each case's starting files (fixture.sh, in this repo); Write/Edit must be
 granted or the agent can't produce code. Each run is a full Claude session on your account.
 
 ```bash
-claude plugin eval . --scaffold --allow-tools Write Edit --runs 1 --case tuning-tool-canvas
+claude plugin eval . --scaffold --allow-tools Write Edit --runs 1 --case app-flow-prototype
 ```
 
 ```bash

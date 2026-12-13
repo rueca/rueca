@@ -81,8 +81,10 @@ export interface ParamStore<S extends Schema, V extends Values = SchemaValues<S>
   /** swap current values with the A/B slot (first call stores, later calls swap) */
   toggleCompare(): 'stored' | 'swapped'
   clearCompare(): void
-  toJSON(opts?: { changedOnly?: boolean; shareable?: boolean }): Partial<V>
-  shareURL(): string
+  /** `of`: as if these values were set, for a kept state that isn't the current one (a pick) */
+  toJSON(opts?: { changedOnly?: boolean; shareable?: boolean; of?: Partial<V> }): Partial<V>
+  /** the link that reopens the current state, or the state with `of` set over it */
+  shareURL(of?: Partial<V>): string
   isChanged(key: keyof V): boolean
 }
 
@@ -448,8 +450,8 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
       return 'swapped' as const
     },
     clearCompare: () => store.setState({ compare: null }),
-    toJSON: (o: { changedOnly?: boolean; shareable?: boolean } = {}) => {
-      const v = store.getState().values as Values
+    toJSON: (o: { changedOnly?: boolean; shareable?: boolean; of?: Partial<V> } = {}) => {
+      const v = (o.of ? { ...store.getState().values, ...sanitize(o.of, 'toJSON') } : store.getState().values) as Values
       const out: Values = {}
       for (const k of Object.keys(v)) {
         if (o.shareable && !flag(k, 'share')) continue
@@ -458,8 +460,8 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
       }
       return out as Partial<V>
     },
-    shareURL: () => {
-      const changed = api.toJSON({ changedOnly: true, shareable: true })
+    shareURL: (of?: Partial<V>) => {
+      const changed = api.toJSON({ changedOnly: true, shareable: true, of })
       // Drop the old p= but keep the hash and its other flags: `#p=X&client` → `#client` (not `/&client`, which
       // a static host serves as a 404 path — install test i1).
       const base = location.href.replace(/([#&])p=[^&]*/, (_m, c) => (c === '#' ? '#' : '')).replace('#&', '#')
