@@ -1,19 +1,21 @@
 /* Picks: star what you see, keep it, compare the kept versions side by side, and hand the starred ones to the agent.
 
-     const picks = usePicks(params, { except: ['screen'], options: [{ name: 'Soft', values: { radius: 22 } }] })
+     const picks = usePicks(params, { except: ['screen'], where: ['screen'], options: [{ name: 'Soft', values: { radius: 22 } }] })
      nav:      <NavSection title="Versions" actions={<PickActions picks={picks} />}><PickList picks={picks} /></NavSection>
      canvas:   {picks.board ? <PickBoard picks={picks} render={(values) => <Artifact values={values} />} /> : …}
 
-   S stars the state on the canvas, B opens the board. A starred version goes to the agent as a `values` note
+   S stars the state on the canvas, B opens the board. A pick remembers the screen (`where`) and, starred in Motion,
+   the playhead (`playhead`): a click on it in the list goes back there; the board keeps you on your screen. A starred version goes to the agent as a `values` note
    (.rueca/notes, the same files as comments) marked `snapshot.pick`; with no dev server it leaves as a prompt. */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
+import { equal } from '../core/schema'
 import { LayoutGrid, Send, Star } from 'lucide-react'
 import type { AnyParams } from '../core/params'
 import { copyText } from '../core/io'
 import { useHotkeys } from '../core/hotkeys'
 import { deleteNote, findNotesEndpoint, sendNote } from '../core/notes'
-import { boardTiles, formatPicksPrompt, listPicks, nextPickName, pickKeys, pickSnapshot, readPickStore, versionOf, type PickOption, type PickStore, type Version } from './pick-list'
+import { boardTiles, formatPicksPrompt, listPicks, nextPickName, pickKeys, pickSnapshot, placeKeys, readPickStore, versionOf, type Kept, type PickOption, type PickStore, type Version } from './pick-list'
 import { IconButton, shellToast } from './Shell'
 
 export function usePicks(params: AnyParams, o: {
@@ -26,11 +28,20 @@ export function usePicks(params: AnyParams, o: {
   except?: string[]
   /** false when the tool draws no <PickBoard>: B is left alone */
   board?: boolean
+  /** where the person is, as schema keys (the current screen): a pick keeps them, and going back to it from the
+      list returns there. Never part of what is compared */
+  where?: string[]
+  /** the clock while its playhead is on screen (the Motion tab), otherwise null: a pick starred then keeps the
+      time, and going back to it puts the playhead there once the clock is given again */
+  playhead?: { time(): number; seek(t: number): void; pause(): void } | null | false
+  /** after going back to a pick from the list: clear a selection, and open Motion when it has a playhead (`t`) */
+  onOpen?: (pick: Version) => void
 } = {}) {
-  const only = o.keys?.join('|'), except = o.except?.join('|')
+  const only = o.keys?.join('|'), except = o.except?.join('|'), wh = o.where?.join('|')
   const keys = useMemo(() => pickKeys(params, { keys: only?.split('|'), except: except?.split('|') }), [params, only, except])
+  const place = useMemo(() => placeKeys(params, wh?.split('|'), keys), [params, wh, keys])
   const storage = `studio:${params.id}:picks`
-  const [store, setStore] = useState<PickStore>(() => { try { return readPickStore(JSON.parse(localStorage.getItem(storage) ?? 'null'), params, keys) } catch { return readPickStore(null, params, keys) } })
+  const [store, setStore] = useState<PickStore>(() => { try { return readPickStore(JSON.parse(localStorage.getItem(storage) ?? 'null'), params, keys, place) } catch { return readPickStore(null, params, keys, place) } })
   useEffect(() => { try { store.own.length || store.stars.length ? localStorage.setItem(storage, JSON.stringify(store)) : localStorage.removeItem(storage) } catch { /* private mode: picks last for the visit */ } }, [store, storage])
   const values = useStore(params, (s) => s.values) as Record<string, unknown>
   const [board, setBoard] = useState(false)
@@ -59,14 +70,33 @@ export function usePicks(params: AnyParams, o: {
   const star = () => {
     if (current) return toggle(current.name)
     const name = nextPickName(list.map((p) => p.name))
-    setStore((s) => ({ ...s, own: [...s.own, { name, values: structuredClone(versionOf(keys, values)), at: new Date().toISOString() }] }))
+    const t = o.playhead ? o.playhead.time() : NaN
+    const kept: Kept = { name, values: structuredClone(versionOf(keys, values)), at: new Date().toISOString(), ...(place.length ? { where: structuredClone(versionOf(place, values)) } : {}), ...(Number.isFinite(t) ? { t: Math.max(0, Math.round(t)) } : {}) }
+    setStore((s) => ({ ...s, own: [...s.own, kept] }))
     shellToast(`Starred as ${name}`)
   }
-  /** put a version on the canvas, as one undo step */
-  const open = (name: string) => {
+  /** put a version on the canvas, as one undo step. From the list a pick also takes you back to where it was
+      starred (its screen, its playhead); `here` (the board) leaves you where you are */
+  const seek = useRef<number | null>(null)
+  const [, bump] = useState(0)
+  const open = (name: string, how: { here?: boolean } = {}) => {
     const p = list.find((x) => x.name === name)
-    if (p && !p.current) params.patch(structuredClone(p.values), { label: name })
+    if (!p) return
+    const there = !how.here && p.where && !place.every((k) => equal(p.where![k], values[k])) ? p.where : null
+    if (!p.current || there) params.patch(structuredClone({ ...there, ...p.values }), { label: name })
+    if (how.here) return
+    seek.current = p.t ?? null
+    if (p.t !== undefined) bump((n) => n + 1)   // a render to land the playhead in, even when nothing else changed
+    o.onOpen?.(p)
   }
+  // the playhead goes back once the clock is given (the tool opened Motion in onOpen), after the stage has set it up
+  const clock = o.playhead || null
+  useEffect(() => {
+    const t = seek.current
+    if (t === null) return
+    seek.current = null
+    if (clock) requestAnimationFrame(() => { clock.pause(); clock.seek(t) })
+  })
 
   const describe = (ps: Version[]) => ps.map((p) => ({ name: p.name, snapshot: pickSnapshot(params, keys, p) }))
   const count = (n: number) => `${n} ${n === 1 ? 'pick' : 'picks'}`
@@ -159,8 +189,8 @@ export function PickBoard({ picks, render }: { picks: Picks; render: (values: Re
             <StarButton on={p.star} label={p.now ? 'Star this  S' : p.star ? (p.own ? `Remove ${p.name}` : `Unstar ${p.name}`) : `Star ${p.name}`} onClick={() => (p.now ? picks.star() : picks.toggle(p.name))} />
           </div>
           <div className="rk-tile-b" role="button" tabIndex={0} aria-label={`Open ${p.name}`} aria-current={p.current || undefined}
-            onClick={(e) => { e.stopPropagation(); if (p.current || e.detail > 1) picks.setBoard(false); else picks.open(p.name) }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) { picks.open(p.name); picks.setBoard(false) } }}>
+            onClick={(e) => { e.stopPropagation(); if (p.current || e.detail > 1) picks.setBoard(false); else picks.open(p.name, { here: true }) }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) { picks.open(p.name, { here: true }); picks.setBoard(false) } }}>
             {render({ ...picks.values, ...p.values }, p)}
           </div>
         </div>

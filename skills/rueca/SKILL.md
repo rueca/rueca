@@ -111,7 +111,8 @@ Two lists in `Tool.tsx` set it up:
 
 - `VERSION`: the schema keys a version holds. List the values someone would choose between: the look, and each
   piece's own changes. Leave out the current screen, the device frame and anything else that is about viewing.
-  Those stay as they are when a version is opened.
+  Those stay as they are when a version is opened. A pick still remembers the screen it was starred on, and the
+  playhead when it was starred in Motion: a click on it in the list goes back there.
 - `OPTIONS`: when the request is for directions to compare ("three takes on this", "a calmer one and a bolder
   one"), build them here, not as copies of the screens: `{ name: 'Calm', values: { accent: '#2d6bff', radius: 8 } }`.
   Each is the defaults with those values over them. Name each by its character, never "Option 1". When the
@@ -140,7 +141,8 @@ back in a link. You don't build any of that: `useNotes` does it.
 4. `▶` then tap through the flow: each trigger leads where the map says, with the transition from the Motion tab.
 5. `C`, click a piece, write, Send to agent: a file appears in `.rueca/notes/` with that piece as its `target`.
 6. Change a value and press `S`: "Pick A" appears under Versions. `B` shows every version of the current screen
-   side by side, and no two look the same. Click another one, then `⌘Z`: you are back.
+   side by side, and no two look the same. Click another one, then `⌘Z`: you are back. Go to another screen and
+   click Pick A in the list: it opens on the screen where you starred it.
 7. No errors in the console, in the light and the dark interface (zoom menu, bottom right).
 
 **9. Hand off** in a few lines: how to open it, the three or four things worth trying, how to keep a version

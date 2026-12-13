@@ -38,7 +38,7 @@ const setScreen = (id: string) => params.replace({ screen: id }, { history: fals
 
 /* Versions (the left column, bottom): S stars the state on the canvas, B puts every version side by side.
    VERSION holds the keys someone would choose between: the look and each piece's own changes, not the current screen
-   or the motion. When asked for directions to compare, list them in OPTIONS; each is the defaults with these over them:
+   or the motion. A pick also remembers its screen and, starred in Motion, the playhead: a click on it goes back there. When asked for directions to compare, list them in OPTIONS; each is the defaults with these over them:
      { name: 'Calm', values: { accent: '#2d6bff', radius: 8 } } */
 type V = ReturnType<typeof params.values>
 const VERSION: (keyof V)[] = ['accent', 'radius', 'gap', 'dark', 'over']
@@ -70,7 +70,10 @@ export default function Tool() {
 
   const screen = SCREENS.find((s) => s.id === v.screen) ?? SCREENS[0]
   const selected = sel && screenOf(sel) === screen ? sel : null
-  const picks = usePicks(params, { keys: VERSION, options: OPTIONS })
+  const picks = usePicks(params, {
+    keys: VERSION, options: OPTIONS, where: ['screen'], playhead: mode === 'motion' && !client ? clock : null,
+    onOpen: (pick) => { setSel(null); setMap(false); if (pick.t !== undefined) { picks.setBoard(false); setMode('motion') } },
+  })
   const showBoard = picks.board && !client
   const showMap = mapOn && mode !== 'motion' && !client && !showBoard
   const toggleMap = () => { if (client) return; picks.setBoard(false); setMap(!showMap); if (mode === 'motion') setMode('tweak') }

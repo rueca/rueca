@@ -86,7 +86,12 @@ is stored there, so "changed" means changed from how it was built, and one undo 
 ## Versions and picks
 
 ```tsx
-const picks = usePicks(params, { keys: VERSION, options: OPTIONS })
+const picks = usePicks(params, {
+  keys: VERSION, options: OPTIONS,
+  where: ['screen'],                                        // kept with a pick, never compared
+  playhead: mode === 'motion' ? clock : null,               // a pick starred in Motion keeps the playhead
+  onOpen: (pick) => { if (pick.t !== undefined) setMode('motion') },
+})
 nav:     <NavSection title="Versions" actions={<PickActions picks={picks} />}><PickList picks={picks} /></NavSection>
 canvas:  {picks.board ? <PickBoard picks={picks} render={(values) => <Artifact values={values} />} /> : <FlowStage … />}
 ```
@@ -96,6 +101,9 @@ canvas:  {picks.board ? <PickBoard picks={picks} render={(values) => <Artifact v
   exists while it is starred.
 - `S` stars the state on the canvas ("Pick A", "Pick B"), or toggles the star of the version it already is. A
   click on a row opens that version as one undo step and leaves every other value alone.
+- A pick also keeps where it was starred: the `where` keys (the current screen), and the playhead when `playhead`
+  was given at the time. A click on its row goes back there in the same undo step, then calls `onOpen`, which
+  opens Motion when the pick has a playhead (`pick.t`). The board leaves you on your screen.
 - `B` flips `picks.board`. `<PickBoard>` calls `render` once per version with the canvas's values and that
   version's over them, so draw the artifact from the values you are given, not from the store. When the canvas
   matches no version it gets a first tile, "Now", which can be starred there.

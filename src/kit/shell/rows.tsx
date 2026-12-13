@@ -1,7 +1,10 @@
 /* Rows: the row is the control. One 28px geometry for every kind, label inside on the left, value on the right.
    A row tells its owner about every change as it happens (onChange) and once when the gesture ends (onCommit),
-   so a drag is one undo step. */
-import { useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+   so a drag is one undo step, and so is a run of arrow-key nudges on one row. */
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+
+/** A run of nudges ends this long after the last key, or sooner when the row loses focus or is clicked. */
+export const NUDGE_RUN_MS = 1000
 import { ChevronDown, RotateCcw } from 'lucide-react'
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -47,7 +50,15 @@ export function SliderRow({ label, hint, changed, value, min, max, step = 1, uni
   const set = (v: number, animate: boolean) => { setSnap(animate); const q = quant(v); if (q !== value) onChange(q) }
   const text = fmt ? fmt(value) : value.toFixed(decimals(step))
 
+  /* arrow keys: each press changes the value at once, and the run of presses commits once, as one undo step */
+  const run = useRef(0)
+  const commit = useRef(onCommit)
+  commit.current = onCommit
+  const endRun = () => { if (!run.current) return; clearTimeout(run.current); run.current = 0; commit.current?.() }
+  useEffect(() => endRun, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const down = (e: PointerEvent<HTMLDivElement>) => {
+    endRun()
     if ((e.target as HTMLElement).tagName === 'INPUT') return
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = { x: e.clientX, v: value, moved: false, onVal: !!(e.target as HTMLElement).closest('.rk-val') }
@@ -76,7 +87,14 @@ export function SliderRow({ label, hint, changed, value, min, max, step = 1, uni
     const big = e.shiftKey ? 10 : 1
     const to: Record<string, number> = { ArrowRight: value + step * big, ArrowUp: value + step * big, ArrowLeft: value - step * big, ArrowDown: value - step * big }
     if (bounded) { to.Home = lo; to.End = hi }
-    if (e.key in to) { e.preventDefault(); set(to[e.key], true); onCommit?.() }
+    if (e.key in to) {
+      e.preventDefault()
+      set(to[e.key], true)
+      clearTimeout(run.current)
+      run.current = window.setTimeout(endRun, NUDGE_RUN_MS)
+      return
+    }
+    endRun()
     if (e.key === 'Enter') { e.preventDefault(); setEditing(true) }
   }
   const finish = (raw: string | null) => {
@@ -91,7 +109,7 @@ export function SliderRow({ label, hint, changed, value, min, max, step = 1, uni
       aria-label={label} aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} aria-valuetext={`${text}${unit ?? ''}`} data-changed={changed || undefined}
       style={{ '--rk-pct': bounded ? `${((value - lo) / (hi - lo)) * 100}%` : '0%' } as CSSProperties}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDragging(false) }}
-      onDoubleClick={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') onReset?.() }} onKeyDown={key}>
+      onDoubleClick={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') onReset?.() }} onKeyDown={key} onBlur={endRun}>
       {bounded && <i className="rk-fill" />}
       <span className="rk-lab">{label}</span>
       <span className="rk-val rk-mono">

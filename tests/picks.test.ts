@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createParams } from '@kit/core/params'
 import { defineSchema, folder, p } from '@kit/core/schema'
 import { captureSnapshot } from '@kit/core/notes'
-import { boardTiles, formatPicksPrompt, fullVersion, listPicks, nextPickName, pickKeys, pickLetter, pickSnapshot, readPickStore, versionOf, EMPTY_PICKS, type PickStore } from '@kit/shell/pick-list'
+import { boardTiles, formatPicksPrompt, fullVersion, listPicks, nextPickName, pickKeys, pickLetter, pickSnapshot, placeKeys, readPickStore, versionOf, EMPTY_PICKS, type PickStore } from '@kit/shell/pick-list'
 
 const schema = defineSchema({
   look: folder('Look', {
@@ -132,5 +132,41 @@ describe('a pick, as the agent gets it', () => {
 
   it('keeps the same keys read off the canvas', () => {
     expect(versionOf(['a', 'b'], { a: 1, b: 2, c: 3 })).toEqual({ a: 1, b: 2 })
+  })
+})
+
+describe('where a pick was starred', () => {
+  it('is the named keys a version doesn’t hold', () => {
+    const s = make()
+    const keys = pickKeys(s, { except: ['screen'] })
+    expect(placeKeys(s, ['screen', 'screen', 'radius', 'nope'], keys)).toEqual(['screen'])
+    expect(placeKeys(s, undefined, keys)).toEqual([])
+  })
+
+  it('is kept by the browser when it fits, with a playhead that is a time', () => {
+    const s = make()
+    const keys = pickKeys(s, { except: ['screen'] })
+    const raw = { own: [
+      { name: 'Pick A', values: {}, at: '', where: { screen: 'pay' }, t: 240.4 },
+      { name: 'Pick B', values: {}, at: '', where: { screen: 'gone' }, t: -5 },
+      { name: 'Pick C', values: {}, at: '', where: 'pay', t: 'soon' },
+    ], stars: [], sent: {} }
+    const own = readPickStore(raw, s, keys, ['screen']).own
+    expect(own.map((p) => [p.name, p.where, p.t])).toEqual([['Pick A', { screen: 'pay' }, 240], ['Pick B', { screen: 'cart' }, undefined], ['Pick C', undefined, undefined]])
+    expect(readPickStore(raw, s, keys).own[0]).not.toHaveProperty('where') // a tool that keeps no place reads none
+  })
+
+  it('travels in the list, and to the agent: the link opens that screen at that playhead, `changed` stays the look', () => {
+    const s = make()
+    const keys = pickKeys(s, { except: ['screen'] })
+    const store: PickStore = { own: [{ name: 'Pick A', values: fullVersion(s, keys, { radius: 3 }), at: '', where: { screen: 'pay' }, t: 240 }], stars: [], sent: {} }
+    const [a] = listPicks(store, [], s, keys, s.values())
+    expect(a).toMatchObject({ where: { screen: 'pay' }, t: 240 })
+    const snap = pickSnapshot(s, keys, a)
+    expect(snap.values).toMatchObject({ screen: 'pay', radius: 3 })
+    expect(snap.t).toBe(240)
+    expect(Object.keys(snap.changed)).toEqual(['radius'])
+    expect(snap.url).toBe(s.shareURL({ screen: 'pay', radius: 3 }))
+    expect(s.values().screen).toBe('cart')
   })
 })

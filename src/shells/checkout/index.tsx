@@ -111,7 +111,10 @@ export default function Checkout() {
   const selected = sel && screenOf(sel) === screen ? sel : null
   /* versions: a pick holds the look (the Style rows, light or dark, each layer's own changes), not where you are
      looking or how it moves: those stay as they are when a version is opened */
-  const picks = usePicks(params, { options: LOOKS, keys: ['appearance', 'accent', 'radius', 'gap', 'scale', 'layers'] })
+  const picks = usePicks(params, {
+    options: LOOKS, keys: ['appearance', 'accent', 'radius', 'gap', 'scale', 'layers'], where: ['screen'], playhead: mode === 'motion' && !client ? clock : null,
+    onOpen: (pick) => { setSel(null); setMap(false); if (pick.t !== undefined) { picks.setBoard(false); setMode('motion') } },
+  })
   const showBoard = picks.board && !client
   const showMap = mapOn && mode !== 'motion' && !client && !showBoard
   const toggleMap = () => { if (client) return; picks.setBoard(false); setMap(!showMap); if (mode === 'motion') setMode('tweak') }

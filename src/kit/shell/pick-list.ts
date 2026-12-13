@@ -4,13 +4,22 @@
    A version is a complete set of the values a pick covers (every shareable value, minus the ones the tool says are
    about viewing: the current screen, the device frame). Two kinds share one list:
      an option   declared by whoever built the tool ("three directions"). It stays in the list, starred or not.
-     a pick      a state the person starred. It exists only while it is starred. */
+     a pick      a state the person starred. It exists only while it is starred.
+   A pick also keeps where the person was when they starred it (the screen, and the playhead when they were in
+   Motion), so going back to it from the list lands there too. That part is never compared: the board shows every
+   version on the screen you are on. */
 import type { AnyParams } from '../core/params'
 import { coerce, equal, isValueDef } from '../core/schema'
 import { captureSnapshot, type StudioSnapshot } from '../core/notes'
 
 export interface PickOption { name: string; values: Record<string, unknown> }
-export interface Kept { name: string; values: Record<string, unknown>; at: string }
+export interface Kept {
+  name: string; values: Record<string, unknown>; at: string
+  /** where they were: the `where` keys (the current screen) as they stood when it was starred */
+  where?: Record<string, unknown>
+  /** the playhead in ms, when they starred it in Motion */
+  t?: number
+}
 /** What the browser keeps, per tool. `sent` maps a starred name to the note that carried it ('copied': it left as a prompt). */
 export interface PickStore { own: Kept[]; stars: string[]; sent: Record<string, string> }
 export interface Version {
@@ -25,6 +34,9 @@ export interface Version {
   sent: boolean
   /** the state on the canvas when it matches no version: offered on the board so it can be starred there */
   now?: boolean
+  /** a pick's place and playhead (see Kept) */
+  where?: Record<string, unknown>
+  t?: number
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -35,6 +47,11 @@ export function pickKeys(params: AnyParams, o: { keys?: string[]; except?: strin
     const d = params.defs[k] as { share?: boolean } | undefined
     return !!d && isValueDef(params.defs[k]) && d.share !== false && (!o.keys || o.keys.includes(k)) && !o.except?.includes(k)
   })
+}
+
+/** The keys that say where someone is (named in `where`), minus any a version holds: a pick keeps them, never compares them. */
+export function placeKeys(params: AnyParams, where: string[] | undefined, keys: string[]): string[] {
+  return (where ?? []).filter((k, i, all) => all.indexOf(k) === i && !!params.defs[k] && isValueDef(params.defs[k]) && !keys.includes(k))
 }
 
 /** A complete version from a partial one: the given values where they fit their control, the defaults elsewhere. */
@@ -62,13 +79,15 @@ export function pickLetter(n: number): string {
 export const EMPTY_PICKS: PickStore = { own: [], stars: [], sent: {} }
 
 /** What was saved, made safe: only shapes we wrote, values that still fit the schema, no two picks with one name. */
-export function readPickStore(raw: unknown, params: AnyParams, keys: string[]): PickStore {
+export function readPickStore(raw: unknown, params: AnyParams, keys: string[], place: string[] = []): PickStore {
   if (!isObj(raw)) return { ...EMPTY_PICKS }
   const seen = new Set<string>()
   const own = (Array.isArray(raw.own) ? raw.own : []).flatMap((p): Kept[] => {
     if (!isObj(p) || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 80 || !isObj(p.values) || seen.has(p.name)) return []
     seen.add(p.name)
-    return [{ name: p.name, values: fullVersion(params, keys, p.values), at: typeof p.at === 'string' ? p.at : '' }]
+    const where = isObj(p.where) && place.length ? fullVersion(params, place, p.where) : undefined
+    const t = typeof p.t === 'number' && Number.isFinite(p.t) && p.t >= 0 ? Math.round(p.t) : undefined
+    return [{ name: p.name, values: fullVersion(params, keys, p.values), at: typeof p.at === 'string' ? p.at : '', ...(where ? { where } : {}), ...(t !== undefined ? { t } : {}) }]
   })
   const stars = [...new Set((Array.isArray(raw.stars) ? raw.stars : []).filter((s): s is string => typeof s === 'string' && s.length <= 80))]
   const sent = Object.fromEntries(Object.entries(isObj(raw.sent) ? raw.sent : {}).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].length <= 80))
@@ -87,7 +106,7 @@ export function listPicks(store: PickStore, options: PickOption[], params: AnyPa
   for (const p of store.own) {
     if (names.has(p.name)) continue
     names.add(p.name)
-    all.push({ name: p.name, values: p.values, star: true, own: true, sent: p.name in store.sent })
+    all.push({ name: p.name, values: p.values, star: true, own: true, sent: p.name in store.sent, ...(p.where ? { where: p.where } : {}), ...(p.t !== undefined ? { t: p.t } : {}) })
   }
   // two versions can hold the same values (a pick starred from an option): the person's own is the one they mean
   const at = [...all].reverse().find((p) => same(keys, p.values, values))
@@ -109,10 +128,10 @@ export function nextPickName(taken: string[]): string {
 }
 
 /** A version as the agent gets it: the link that opens it, and `changed` cut down to the keys a version holds
-    (the screen someone happened to be on is not part of what they picked). */
-export function pickSnapshot(params: AnyParams, keys: string[], pick: Pick<Version, 'name' | 'values'>): StudioSnapshot {
-  const snap = captureSnapshot({ params, values: pick.values })
-  return { ...snap, changed: Object.fromEntries(Object.entries(snap.changed).filter(([k]) => keys.includes(k))), pick: { name: pick.name, keys } }
+    (the screen is not part of what they picked). A pick's link opens where they starred it, at its playhead. */
+export function pickSnapshot(params: AnyParams, keys: string[], pick: Pick<Version, 'name' | 'values' | 'where' | 't'>): StudioSnapshot {
+  const snap = captureSnapshot({ params, values: { ...pick.where, ...pick.values } })
+  return { ...snap, changed: Object.fromEntries(Object.entries(snap.changed).filter(([k]) => keys.includes(k))), pick: { name: pick.name, keys }, ...(pick.t !== undefined ? { t: pick.t } : {}) }
 }
 
 /** The starred versions as a prompt, for the clipboard when no dev server is listening. */

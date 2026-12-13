@@ -67,8 +67,9 @@ version arrives as its own file in the same folder, `"kind": "values"`, with no 
   "snapshot": {
     "pick": { "name": "Pick A", "keys": ["accent", "radius", "gap", "dark", "over"] },   // what a version holds
     "changed": { "radius": { "value": 22, "default": 16, "label": "Corner radius" } },   // only those keys
-    "values": { "radius": 22, "screen": "plan" },    // everything, including where they happened to be
-    "url": "http://localhost:5173/#p=…"              // opens this version
+    "values": { "radius": 22, "screen": "plan" },    // everything, including the screen they starred it on
+    "url": "http://localhost:5173/#p=…",             // opens this version on that screen
+    "t": 170                                         // the playhead, when they starred it in Motion
   }
 }
 ```
@@ -78,8 +79,8 @@ version arrives as its own file in the same folder, `"kind": "values"`, with no 
   `OPTIONS` if it was one, and check the result at `snapshot.url`.
 - **Several picks** are a shortlist, not a decision. Change no defaults. Say in a few lines what the picks share
   and where they differ, then ask which leads, or build the next round of `OPTIONS` from what they share.
-- Only the keys in `pick.keys` are the pick. The other entries in `values` (the screen, the frame) are where the
-  person was, never something to bake in.
+- Only the keys in `pick.keys` are the pick. The other entries in `values` (the screen, the frame) and `t` are
+  where the person was when they starred it. Check your change there, and never write them in as defaults.
 - When they unstar a version its file goes away. A pick with no file is no longer a pick.
 - Answer in `replies` like any note, so it stops counting as waiting. The tool doesn't show a reply to a pick yet,
   so say the same thing in your message.
