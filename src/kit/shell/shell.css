@@ -71,8 +71,8 @@
 .rk-li .rk-dot{margin-left:auto;width:16px;height:16px;border-radius:50%;background:var(--rk-note);color:#fff;font:600 9.5px/16px "Geist Mono Variable",monospace;text-align:center}
 .rk-sep{height:1px;background:var(--rk-line);margin:4px 0}
 .rk-navsec.rk-grow{flex:1;overflow:auto;border-top:1px solid var(--rk-line);margin-top:4px;padding-top:4px}
-/* versions: a section under the growing one sits at the foot of the column */
-.rk-navsec.rk-grow+.rk-navsec{border-top:1px solid var(--rk-line);padding-top:4px;max-height:42%;overflow:auto;flex:none}
+/* versions: under the growing section they sit at the foot of the column (only this section: other tools' columns are left alone) */
+.rk-navsec.rk-grow+.rk-navsec:has(.rk-pk,.rk-pk-empty){border-top:1px solid var(--rk-line);padding-top:4px;max-height:42%;overflow:auto;flex:none}
 .rk-pk{display:flex;align-items:center;height:28px;border-radius:7px;color:var(--rk-fg-2)}
 .rk-pk:hover{background:var(--rk-ctl)}
 .rk-pk[data-current]{background:var(--rk-ctl-h);color:var(--rk-fg);font-weight:550}
