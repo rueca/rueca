@@ -16,13 +16,13 @@ The tool is always the same shell. Its shape is fixed by the component, so don't
 ┌ where ─────────┬──────────── canvas ────────────┬ what ───────────┐
 │ Name ▾         │                                │ agent  ▶  Share │
 │ Screens        │        the artifact            │ Tweak│Motion│Notes  ← the only mode switch
-│ Pieces         │        [ select  comment  ⌘K ] │ rows for the    │
-│                │                                │ selection       │
+│ Pieces         │                                │ rows for the    │
+│ Versions  ☆ ▦  │        [ select  comment  ⌘K ] │ selection       │
 └────────────────┴─ timeline, in Motion only ─────┴─────────────────┘
 ```
 
-Left is where you are. Right is what you can change about the selection, or about the screen when nothing is
-selected. There is no top bar. `▶` closes both columns: that is what a client sees.
+Left is where you are, and the versions worth keeping. Right is what you can change about the selection, or about
+the screen when nothing is selected. There is no top bar. `▶` closes both columns: that is what a client sees.
 
 ## Steps
 
@@ -105,7 +105,20 @@ Motion tab's timeline are all drawn from it. Never keep a second list of screens
 second `data-go` on the same screen: the link to the earlier-listed screen ahead is "next", the other is the branch,
 wherever the two triggers sit on the screen.
 
-**6. Wire notes.** They are how the person tells you what to change without retyping it: they press `C`, click a
+**6. Say what a version holds.** The left column ends in Versions. `S` stars the state on the canvas as a pick,
+`B` puts every version side by side with a star on each, and the starred ones come to you as files (next step).
+Two lists in `Tool.tsx` set it up:
+
+- `VERSION`: the schema keys a version holds. List the values someone would choose between: the look, and each
+  piece's own changes. Leave out the current screen, the device frame and anything else that is about viewing.
+  Those stay as they are when a version is opened.
+- `OPTIONS`: when the request is for directions to compare ("three takes on this", "a calmer one and a bolder
+  one"), build them here, not as copies of the screens: `{ name: 'Calm', values: { accent: '#2d6bff', radius: 8 } }`.
+  Each is the defaults with those values over them. Name each by its character, never "Option 1". When the
+  directions differ in structure and not only in values, add a `p.select` for the structure, branch on it in the
+  artifact, and set it in each option.
+
+**7. Wire notes.** They are how the person tells you what to change without retyping it: they press `C`, click a
 piece, write, and send the batch. In `vite.config.ts` (keep the `.ts`), and add `.rueca/` to `.gitignore`:
 
 ```ts
@@ -117,7 +130,7 @@ Notes arrive as files in `.rueca/notes/`. Reading and answering them is `referen
 server (a deployed copy, Next.js) the same button copies the batch as a prompt, and a client's comments travel
 back in a link. You don't build any of that: `useNotes` does it.
 
-**7. Check it by using it**, in the browser, before you say it works:
+**8. Check it by using it**, in the browser, before you say it works:
 
 1. `npm run build` passes (the dev server doesn't type-check).
 2. Every control changes the artifact, and at **both ends** of every slider each screen still fits its frame with
@@ -126,10 +139,13 @@ back in a link. You don't build any of that: `useNotes` does it.
 3. `F` shows every screen with a wire for every link. Select a button, change "Goes to": the map follows.
 4. `▶` then tap through the flow: each trigger leads where the map says, with the transition from the Motion tab.
 5. `C`, click a piece, write, Send to agent: a file appears in `.rueca/notes/` with that piece as its `target`.
-6. No errors in the console, in the light and the dark interface (zoom menu, bottom right).
+6. Change a value and press `S`: "Pick A" appears under Versions. `B` shows every version of the current screen
+   side by side, and no two look the same. Click another one, then `⌘Z`: you are back.
+7. No errors in the console, in the light and the dark interface (zoom menu, bottom right).
 
-**8. Hand off** in a few lines: how to open it, the three or four things worth trying, how to leave a note (`C`,
-click, write, Send), and how to share it (Share → Copy client link). List what you did not run, each with its
+**9. Hand off** in a few lines: how to open it, the three or four things worth trying, how to keep a version
+(`S`) and compare them (`B`), how to leave a note (`C`, click, write, Send), and how to share it (Share → Copy
+client link). List what you did not run, each with its
 command: `Not run: npm run build (told not to run anything)`.
 
 ## Rules
@@ -153,7 +169,7 @@ Read one only when you reach its row.
 | File | Read when |
 |---|---|
 | `references/shell.md` | You need something the starter doesn't show: another menu item, a third kind of row, per-screen motion, a tool, what belongs where |
-| `references/notes.md` | A line says notes are waiting, the person says "check the notes", or you are answering one |
+| `references/notes.md` | A line says notes or picks are waiting, the person says "check the notes" or "I starred some", or you are answering one |
 | `references/figma.md` | The work starts from a Figma file, or the screens should end up in one |
 
 `assets/starter/` is the tool to copy (four files). The full example with a branch, per-screen motion and a device frame is

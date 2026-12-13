@@ -1,11 +1,11 @@
 /* The tool around the screens. Keep its shape; change the schema, the names and what the panels show.
    Everything tunable is one line in the schema, which gives it a row, undo, a place in the share link and in every note. */
-import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Eye, Link, MessageCircle, MousePointer2, RotateCcw, Square, Workflow } from 'lucide-react'
 import {
-  Controls, Crumb, FlowStage, IconButton, MotionDock, NavItem, NavSection, PanelHead, Presence, Shell,
+  Controls, Crumb, FlowStage, IconButton, MotionDock, NavItem, NavSection, PanelHead, PickActions, PickBoard, PickList, Presence, Shell,
   clientLink, copyText, createClock, createParams, defineFlow, defineSchema, folder, layoutFlow, p, shellToast,
-  useClientMode, useFlowPlayer, useHistoryHotkeys, useHotkeys, useItemParams, useNotes, useValues, type Arrive,
+  useClientMode, useFlowPlayer, useHistoryHotkeys, useHotkeys, useItemParams, useNotes, usePicks, useValues, type Arrive,
 } from '@/components/studio/shell'
 import { PIECES, SCREENS, Tuned, screenOf, type Overrides } from './flow'
 import { Screen } from './screens'
@@ -36,6 +36,20 @@ const params = createParams(schema, { id: 'plant-care', version: 1 }) // id: the
 const clock = createClock({ duration: 1000, mode: 'loop', playing: false })
 const setScreen = (id: string) => params.replace({ screen: id }, { history: false }) // moving about isn't an undo step
 
+/* Versions (the left column, bottom): S stars the state on the canvas, B puts every version side by side.
+   VERSION holds the keys someone would choose between: the look and each piece's own changes, not the current screen
+   or the motion. When asked for directions to compare, list them in OPTIONS; each is the defaults with these over them:
+     { name: 'Calm', values: { accent: '#2d6bff', radius: 8 } } */
+type V = ReturnType<typeof params.values>
+const VERSION: (keyof V)[] = ['accent', 'radius', 'gap', 'dark', 'over']
+const OPTIONS: { name: string; values: Partial<V> }[] = []
+/** the artifact's wrapper, for the canvas's own values or for one version's */
+const look = (v: V, children: ReactNode) => (
+  <Tuned.Provider value={v.over}>
+    <div className="app" data-dark={v.dark || undefined} style={{ '--accent': v.accent, '--radius': `${v.radius}px`, '--gap': `${v.gap}px` } as CSSProperties}>{children}</div>
+  </Tuned.Provider>
+)
+
 /** the rows one selected piece gets: its defaults are that piece's own */
 const pieceSchema = (id: string) => PIECES[id].label !== undefined
   ? defineSchema({ button: folder('Button', {
@@ -56,8 +70,11 @@ export default function Tool() {
 
   const screen = SCREENS.find((s) => s.id === v.screen) ?? SCREENS[0]
   const selected = sel && screenOf(sel) === screen ? sel : null
-  const showMap = mapOn && mode !== 'motion' && !client
-  const toggleMap = () => { if (client) return; setMap(!showMap); if (mode === 'motion') setMode('tweak') }
+  const picks = usePicks(params, { keys: VERSION, options: OPTIONS })
+  const showBoard = picks.board && !client
+  const showMap = mapOn && mode !== 'motion' && !client && !showBoard
+  const toggleMap = () => { if (client) return; picks.setBoard(false); setMap(!showMap); if (mode === 'motion') setMode('tweak') }
+  useEffect(() => { if (picks.board) { setMap(false); setSel(null); setMode((m) => (m === 'motion' ? 'tweak' : m)) } }, [picks.board])
   useHotkeys({ f: { run: toggleMap, label: 'Flow map', group: 'View' } }, [client, showMap, mode])
 
   const item = useItemParams(params, 'over', selected, pieceSchema, (id) => PIECES[id].name)
@@ -90,8 +107,9 @@ export default function Tool() {
           {SCREENS.map((s, i) => <NavItem key={s.id} index={i + 1} current={s.id === screen.id} onClick={() => { setScreen(s.id); setSel(null) }} onDoubleClick={() => setMap(false)}>{s.name}</NavItem>)}
         </NavSection>
         <NavSection title="Pieces" grow>
-          {screen.pieces.map((x) => <NavItem key={x.id} icon={<Square className="rk-i" />} selected={x.id === selected} onClick={() => { setSel(x.id); setMap(false); if (mode === 'notes') setMode('tweak') }}>{x.name}</NavItem>)}
+          {screen.pieces.map((x) => <NavItem key={x.id} icon={<Square className="rk-i" />} selected={x.id === selected} onClick={() => { setSel(x.id); setMap(false); picks.setBoard(false); if (mode === 'notes') setMode('tweak') }}>{x.name}</NavItem>)}
         </NavSection>
+        <NavSection title="Versions" actions={<PickActions picks={picks} />}><PickList picks={picks} /></NavSection>
       </>}
       modes={[
         { id: 'tweak', label: 'Tweak', panel: selected && item
@@ -103,7 +121,7 @@ export default function Tool() {
         { id: 'notes', label: 'Notes', badge: notes.open, panel: notes.panel },
       ]}
       mode={mode}
-      onMode={(m) => { setMode(m); if (m === 'motion') setMap(false) }}
+      onMode={(m) => { setMode(m); if (m === 'motion') { setMap(false); picks.setBoard(false) } }}
       tools={[
         { id: 'select', label: 'Select', icon: <MousePointer2 className="rk-i" />, hotkey: 'v' },
         { id: 'comment', label: 'Comment', icon: <MessageCircle className="rk-i" />, hotkey: 'c', client: true },
@@ -116,14 +134,21 @@ export default function Tool() {
         { label: 'Copy link', icon: <Link className="rk-i" />, onSelect: () => copy(params.shareURL(), 'Link') },
         { label: 'Copy client link', icon: <Eye className="rk-i" />, onSelect: () => copy(clientLink(params), 'Client link') },
       ]}
-      viewMenu={[{ label: showMap ? 'Back to one screen' : 'Show the whole flow', kbd: 'F', onSelect: toggleMap }]}
+      viewMenu={[
+        { label: showMap ? 'Back to one screen' : 'Show the whole flow', kbd: 'F', onSelect: toggleMap },
+        { label: showBoard ? 'Back to one version' : 'Compare versions', kbd: 'B', onSelect: () => picks.setBoard(!showBoard) },
+      ]}
       present={client}
-      onPresent={(on) => { setClient(on); setTool('select'); setSel(null); player.restart() }}
+      onPresent={(on) => { setClient(on); setTool('select'); setSel(null); picks.setBoard(false); player.restart() }}
       locked={forced}
       clientNav={client ? { label: player.place, onNext: player.next, onPrev: player.back } : undefined}
       clientAction={notes.clientAction}
-      commands={SCREENS.map((s) => ({ label: `Go to ${s.name}`, run: () => { setScreen(s.id); setSel(null); setMap(false) } }))}
-      onEscape={() => { if (selected) { setSel(null); return true } if (showMap) { setMap(false); return true } }}
+      commands={[
+        ...SCREENS.map((s) => ({ label: `Go to ${s.name}`, run: () => { setScreen(s.id); setSel(null); setMap(false); picks.setBoard(false) } })),
+        { label: 'Star what you see', run: picks.star },
+        { label: 'Copy picks for the agent', run: picks.copy },
+      ]}
+      onEscape={() => { if (selected) { setSel(null); return true } if (showBoard) { picks.setBoard(false); return true } if (showMap) { setMap(false); return true } }}
       overlay={notes.overlay}
       onCanvasClick={(e, at) => {
         if (notes.click(e, at)) return
@@ -133,13 +158,13 @@ export default function Tool() {
         if (tool === 'select') { setSel(t.closest<HTMLElement>('[data-layer]')?.dataset.layer ?? null); if (mode === 'notes') setMode('tweak') }
       }}
     >
-      <Tuned.Provider value={v.over}>
-        <div className="app" data-dark={v.dark || undefined} style={{ '--accent': v.accent, '--radius': `${v.radius}px`, '--gap': `${v.gap}px` } as CSSProperties}>
+      {showBoard
+        ? <PickBoard picks={picks} render={(x) => look(x as V, <Screen id={screen.id} />)} />
+        : look(v, (
           <FlowStage ref={stage} flow={flow} places={places} current={screen.id} ghost={player.ghost} map={showMap}>
             {(s) => <Screen id={s.id} />}
           </FlowStage>
-        </div>
-      </Tuned.Provider>
+        ))}
     </Shell>
   )
 }

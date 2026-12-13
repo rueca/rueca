@@ -158,7 +158,7 @@ export function Shell(p: ShellProps) {
         </div>
 
         <div className="rk-canvas" ref={canvas} onClick={(e) => {
-          if ((e.target as HTMLElement).closest('.rk-dock,.rk-zoom,.rk-client,.rk-pins,.rk-pop,.rk-fallback,.rk-toast')) return
+          if ((e.target as HTMLElement).closest('.rk-dock,.rk-zoom,.rk-client,.rk-pins,.rk-pop,.rk-fallback,.rk-toast,.rk-board')) return
           const b = e.currentTarget.getBoundingClientRect()
           p.onCanvasClick?.(e, { x: e.clientX - b.left, y: e.clientY - b.top })
         }}>

@@ -55,6 +55,35 @@ other. Oldest first is the order they were written.
 4. "These are the ones", "keep this", "make these the defaults": write each `changed[key].value` into the schema
    as that line's new default. Don't bump the store's `version`; new defaults don't change what a value means.
 
+## Picks
+
+A pick is a version of the prototype the person starred (`S` in the tool, or a star on the board). Each starred
+version arrives as its own file in the same folder, `"kind": "values"`, with no anchor:
+
+```jsonc
+{
+  "kind": "values",
+  "text": "Starred: Pick A",
+  "snapshot": {
+    "pick": { "name": "Pick A", "keys": ["accent", "radius", "gap", "dark", "over"] },   // what a version holds
+    "changed": { "radius": { "value": 22, "default": 16, "label": "Corner radius" } },   // only those keys
+    "values": { "radius": 22, "screen": "plan" },    // everything, including where they happened to be
+    "url": "http://localhost:5173/#p=…"              // opens this version
+  }
+}
+```
+
+- Read all the picks before acting. The names are how the person will talk about them ("go with B").
+- **One pick** is the choice. Write each `changed[key].value` into the schema as that line's default, drop it from
+  `OPTIONS` if it was one, and check the result at `snapshot.url`.
+- **Several picks** are a shortlist, not a decision. Change no defaults. Say in a few lines what the picks share
+  and where they differ, then ask which leads, or build the next round of `OPTIONS` from what they share.
+- Only the keys in `pick.keys` are the pick. The other entries in `values` (the screen, the frame) are where the
+  person was, never something to bake in.
+- When they unstar a version its file goes away. A pick with no file is no longer a pick.
+- Answer in `replies` like any note, so it stops counting as waiting. The tool doesn't show a reply to a pick yet,
+  so say the same thing in your message.
+
 ## Replying
 
 Add your message to the end of `replies` in the note's file:

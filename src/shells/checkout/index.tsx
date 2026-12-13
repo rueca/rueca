@@ -1,9 +1,9 @@
 /* App prototype: the first tool on the new shell. The artifact is screens.tsx; this file is the harness.
    Everything that can be tuned is one line in a schema, so it gets undo, a share link, persistence and a place in
    every note for free. */
-import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { CircleDot, Eye, Link, List, MessageCircle, MousePointer2, RectangleHorizontal, Redo2, RotateCcw, Square, Type, Undo2, Workflow } from 'lucide-react'
-import { Controls, Crumb, FlowStage, IconButton, MotionDock, NavItem, NavSection, PanelHead, Presence, Section, SegRow, Shell, clientLink, copyText, createClock, createParams, defineFlow, defineSchema, folder, layoutFlow, p, shellToast, useClientMode, useFlowPlayer, useHistoryHotkeys, useHotkeys, useItemParams, useNotes, useValues, type Arrive } from '@kit/shell'
+import { Controls, Crumb, FlowStage, IconButton, MotionDock, NavItem, NavSection, PanelHead, PickActions, PickBoard, PickList, Presence, Section, SegRow, Shell, clientLink, copyText, createClock, createParams, defineFlow, defineSchema, folder, layoutFlow, p, shellToast, useClientMode, useFlowPlayer, useHistoryHotkeys, useHotkeys, useItemParams, useNotes, usePicks, useValues, type Arrive } from '@kit/shell'
 import { Device, HOTSPOTS, LAYERS, ProtoCtx, SCREENS, screenOf, type LayerKind, type LayerProps } from './screens'
 import './proto.css'
 
@@ -50,6 +50,19 @@ const schema = defineSchema({
   }),
 })
 const params = createParams(schema, { id: 'checkout', version: 1 })
+/* three directions to compare: each is the defaults with these values over them */
+const LOOKS = [
+  { name: 'Plain', values: {} },
+  { name: 'Soft', values: { accent: '#7a4dd8', radius: 22, gap: 18 } },
+  { name: 'Sharp', values: { accent: '#2d6bff', radius: 4, gap: 14 } },
+]
+type V = ReturnType<typeof params.values>
+/** the artifact's wrapper: it reads its look from CSS variables and knows nothing about the shell */
+const look = (v: V, sel: string | null, children: ReactNode) => (
+  <ProtoCtx.Provider value={{ layers: v.layers, sel }}>
+    <div className="ck" data-frame={v.frame} data-app={v.appearance} style={{ '--accent': v.accent, '--r': `${v.radius}px`, '--gap': `${v.gap}px`, '--ts': v.scale } as CSSProperties}>{children}</div>
+  </ProtoCtx.Provider>
+)
 const clock = createClock({ duration: 1200, mode: 'loop', playing: false })
 
 /** the rows one layer gets; its defaults are that layer's own, so "changed" means changed from how it was built */
@@ -96,8 +109,14 @@ export default function Checkout() {
 
   const screen = SCREENS.find((s) => s.id === v.screen) ?? SCREENS[0]
   const selected = sel && screenOf(sel) === screen ? sel : null
-  const showMap = mapOn && mode !== 'motion' && !client
-  const toggleMap = () => { if (client) return; setMap(!showMap); if (mode === 'motion') setMode('tweak') }
+  /* versions: a pick holds the look (the Style rows, light or dark, each layer's own changes), not where you are
+     looking or how it moves: those stay as they are when a version is opened */
+  const picks = usePicks(params, { options: LOOKS, keys: ['appearance', 'accent', 'radius', 'gap', 'scale', 'layers'] })
+  const showBoard = picks.board && !client
+  const showMap = mapOn && mode !== 'motion' && !client && !showBoard
+  const toggleMap = () => { if (client) return; picks.setBoard(false); setMap(!showMap); if (mode === 'motion') setMode('tweak') }
+  const toggleBoard = () => { if (!client) picks.setBoard(!showBoard) }
+  useEffect(() => { if (picks.board) { setMap(false); setSel(null); setMode((m) => (m === 'motion' ? 'tweak' : m)) } }, [picks.board])
   useHotkeys({ f: { run: toggleMap, label: 'Flow map', group: 'View' } }, [client, showMap, mode])
 
   /* the selected layer's rows */
@@ -152,9 +171,10 @@ export default function Checkout() {
         </NavSection>
         <NavSection title="Layers" grow>
           {screen.layers.map((l) => { const I = KIND_ICON[l.kind]; return (
-            <NavItem key={l.id} icon={<I className="rk-i" />} selected={l.id === selected} onClick={() => { setSel(l.id); setMap(false); if (mode === 'notes') setMode('tweak') }}>{l.name}</NavItem>
+            <NavItem key={l.id} icon={<I className="rk-i" />} selected={l.id === selected} onClick={() => { setSel(l.id); setMap(false); picks.setBoard(false); if (mode === 'notes') setMode('tweak') }}>{l.name}</NavItem>
           ) })}
         </NavSection>
+        <NavSection title="Versions" actions={<PickActions picks={picks} />}><PickList picks={picks} /></NavSection>
       </>}
       modes={[
         { id: 'tweak', label: 'Tweak', panel: selected && item
@@ -170,7 +190,7 @@ export default function Checkout() {
         { id: 'notes', label: 'Notes', badge: notes.open, panel: notes.panel },
       ]}
       mode={mode}
-      onMode={(m) => { setMode(m); if (m === 'motion') setMap(false) }}
+      onMode={(m) => { setMode(m); if (m === 'motion') { setMap(false); picks.setBoard(false) } }}
       tools={[
         { id: 'select', label: 'Select', icon: <MousePointer2 className="rk-i" />, hotkey: 'v' },
         { id: 'comment', label: 'Comment', icon: <MessageCircle className="rk-i" />, hotkey: 'c', client: true },
@@ -182,20 +202,26 @@ export default function Checkout() {
         { label: 'Copy link', icon: <Link className="rk-i" />, onSelect: () => copyLink(params.shareURL(), 'Link to this screen and these values') },
         { label: 'Copy client link', icon: <Eye className="rk-i" />, onSelect: () => copyLink(clientLink(params), 'Client link') },
       ]}
-      viewMenu={[{ label: showMap ? 'Back to one screen' : 'Show the whole flow', kbd: 'F', onSelect: toggleMap }]}
+      viewMenu={[
+        { label: showMap ? 'Back to one screen' : 'Show the whole flow', kbd: 'F', onSelect: toggleMap },
+        { label: showBoard ? 'Back to one version' : 'Compare versions', kbd: 'B', onSelect: toggleBoard },
+      ]}
       present={client}
-      onPresent={(on) => { setClient(on); setTool('select'); setSel(null); player.restart() }}
+      onPresent={(on) => { setClient(on); setTool('select'); setSel(null); picks.setBoard(false); player.restart() }}
       locked={forced}
       clientNav={client ? { label: player.place, onNext: player.next, onPrev: player.back } : undefined}
       clientAction={notes.clientAction}
       commands={[
-        ...SCREENS.map((s) => ({ label: `Go to ${s.name}`, run: () => { setScreen(s.id); setSel(null); setMap(false) } })),
-        { label: 'Show the whole flow', run: () => { setMap(true); if (mode === 'motion') setMode('tweak') } },
+        ...SCREENS.map((s) => ({ label: `Go to ${s.name}`, run: () => { setScreen(s.id); setSel(null); setMap(false); picks.setBoard(false) } })),
+        { label: 'Show the whole flow', run: () => { picks.setBoard(false); setMap(true); if (mode === 'motion') setMode('tweak') } },
+        { label: 'Compare versions', run: () => picks.setBoard(true) },
+        { label: 'Star what you see', run: picks.star },
+        { label: 'Copy picks for the agent', run: picks.copy },
         { label: 'Comment', run: () => setTool('comment') },
         { label: 'Copy link', run: () => copyLink(params.shareURL(), 'Link') },
         { label: 'Undo', run: () => params.undo() },
       ]}
-      onEscape={() => { if (selected) { setSel(null); return true } if (showMap) { setMap(false); return true } }}
+      onEscape={() => { if (selected) { setSel(null); return true } if (showBoard) { picks.setBoard(false); return true } if (showMap) { setMap(false); return true } }}
       overlay={notes.overlay}
       onCanvasClick={(e, at) => {
         if (notes.click(e, at)) return
@@ -205,14 +231,13 @@ export default function Checkout() {
         if (tool === 'select') { setSel(t.closest<HTMLElement>('[data-layer]')?.dataset.layer ?? null); if (mode === 'notes') setMode('tweak') }
       }}
     >
-      {/* the artifact: it reads its look from CSS variables and knows nothing about the shell */}
-      <ProtoCtx.Provider value={{ layers: v.layers, sel: client ? null : selected }}>
-        <div className="ck" data-frame={v.frame} data-app={v.appearance} style={{ '--accent': v.accent, '--r': `${v.radius}px`, '--gap': `${v.gap}px`, '--ts': v.scale } as CSSProperties}>
+      {showBoard
+        ? <PickBoard picks={picks} render={(x) => look(x as V, null, <Device screen={screen} />)} />
+        : look(v, client ? null : selected, (
           <FlowStage ref={stage} flow={flow} places={places} current={screen.id} ghost={player.ghost} map={showMap}>
             {(s) => <Device screen={SCREENS.find((x) => x.id === s.id)!} />}
           </FlowStage>
-        </div>
-      </ProtoCtx.Provider>
+        ))}
     </Shell>
   )
 }

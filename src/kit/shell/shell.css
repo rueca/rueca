@@ -71,6 +71,20 @@
 .rk-li .rk-dot{margin-left:auto;width:16px;height:16px;border-radius:50%;background:var(--rk-note);color:#fff;font:600 9.5px/16px "Geist Mono Variable",monospace;text-align:center}
 .rk-sep{height:1px;background:var(--rk-line);margin:4px 0}
 .rk-navsec.rk-grow{flex:1;overflow:auto;border-top:1px solid var(--rk-line);margin-top:4px;padding-top:4px}
+/* versions: a section under the growing one sits at the foot of the column */
+.rk-navsec.rk-grow+.rk-navsec{border-top:1px solid var(--rk-line);padding-top:4px;max-height:42%;overflow:auto;flex:none}
+.rk-pk{display:flex;align-items:center;height:28px;border-radius:7px;color:var(--rk-fg-2)}
+.rk-pk:hover{background:var(--rk-ctl)}
+.rk-pk[data-current]{background:var(--rk-ctl-h);color:var(--rk-fg);font-weight:550}
+.rk-pk>button:first-child{flex:1;min-width:0;height:100%;padding:0 8px;border-radius:7px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-pk small{margin-left:8px;font-size:inherit;font-weight:450;color:var(--rk-fg-3)}
+.rk-star{width:24px;height:24px;margin-right:2px;border-radius:6px;display:grid;place-items:center;flex:none;color:var(--rk-fg-3)}
+.rk-star:hover{background:var(--rk-ctl);color:var(--rk-fg)}
+.rk-star .rk-i{width:14px;height:14px}
+.rk-star[aria-pressed=true]{color:var(--rk-fg)}
+.rk-star[aria-pressed=true] .rk-i,.rk-ib[aria-pressed=true] .lucide-star{fill:currentColor}
+.rk-pk-empty{padding:2px 8px 6px}
+.rk-pk-send{margin:6px 2px 0;justify-content:center}
 
 /* right header, tabs */
 .rk-rhead{display:flex;align-items:center;gap:6px;height:44px;padding:0 10px;flex:none}
@@ -268,5 +282,21 @@ button.rk-crumb:hover{color:var(--rk-fg)}
 .rk-scr[data-flow-ghost]{display:flex;position:absolute;left:0;top:0;z-index:2;pointer-events:none}
 .rk-scr[data-flow-ghost] :has([data-flow-body]){background:transparent!important;box-shadow:none!important;border-color:transparent!important}
 .rk-scr[data-flow-ghost] :not([data-flow-body],[data-flow-body] *,:has([data-flow-body])){visibility:hidden}
+/* the board: every version side by side, scaled to fit like any canvas content. The names, the stars and the outline
+   are divided by that scale (--rk-z), so they stay the size of the rest of the tool however small the tiles get */
+.rk-board{--u:calc(1px/var(--rk-z,1));display:grid;gap:calc(40*var(--u)) calc(32*var(--u));align-items:start;justify-items:start}
+.rk-board,.rk-tile,.rk-tile-h,.rk-tile-h *,.rk-tile-b{box-sizing:border-box}
+.rk-tile{display:flex;flex-direction:column;gap:calc(8*var(--u));min-width:0}
+.rk-tile-h{display:flex;align-items:center;gap:calc(6*var(--u));height:calc(26*var(--u));padding-left:calc(2*var(--u));font-size:calc(12.5*var(--u));line-height:1.3;font-weight:550;color:var(--rk-fg-2)}
+.rk-tile-h span{flex:1;white-space:nowrap}
+.rk-tile[data-current] .rk-tile-h{color:var(--rk-fg)}
+.rk-tile-h .rk-star{appearance:none;border:0;background:none;padding:0;margin:0;font:inherit;cursor:default;width:calc(26*var(--u));height:calc(26*var(--u));border-radius:50%}
+.rk-tile-h .rk-star:hover{background:var(--rk-ctl-h)}
+.rk-tile-h .rk-star .rk-i{width:calc(15*var(--u));height:calc(15*var(--u))}
+.rk-tile-b{display:flex;border-radius:calc(6*var(--u))}
+.rk-tile-b:hover{outline:calc(2*var(--u)) solid var(--rk-fill);outline-offset:calc(5*var(--u))}
+.rk-tile[data-current] .rk-tile-b{outline:calc(2*var(--u)) solid var(--rk-sel);outline-offset:calc(5*var(--u))}
+.rk-tile-b:focus-visible{outline:calc(2*var(--u)) solid var(--rk-sel);outline-offset:calc(5*var(--u))}
+.rk-tile-b *{pointer-events:none}
 /* the stage's own pieces sit inside .rk-flow, where the resets don't reach */
 .rk-stage,.rk-scr,.rk-scr-label,.rk-scr-body{box-sizing:border-box}

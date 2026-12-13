@@ -2,8 +2,8 @@
 /* ---------------------------------------------------------------------------
    open-notes.mjs — a Claude Code UserPromptSubmit hook. Before each message,
    it counts the notes in .rueca/notes/ waiting on the agent and tells it, so
-   nobody has to type "check the notes". Waiting means: a values note nobody
-   has answered, or a comment thread that isn't done and where the person
+   nobody has to type "check the notes". Waiting means: a values note or a
+   pick (a starred version) nobody has answered, or a comment thread that isn't done and where the person
    spoke last (a new comment, or their reply to the agent's answer).
 
      // hooks: UserPromptSubmit → node <skill>/scripts/open-notes.mjs
@@ -41,16 +41,18 @@ try {
         // the format before threads: `resolution` or status 'resolved' meant the agent had answered
         const answered = n.resolution !== undefined || n.status === 'resolved'
         const personLast = last ? ['person', 'you', 'user', 'human'].includes(who) : !answered
-        if (personLast) open.push({ kind: n.kind, tool: n.snapshot.tool, dir, reply: !!last })
+        if (personLast) open.push({ kind: n.kind, tool: n.snapshot.tool, dir, reply: !!last, pick: n.kind === 'values' && typeof n.snapshot.pick?.name === 'string' })
       } catch { /* half-written or hand-broken: the tool skips it too */ }
     }
   }
   if (open.length) {
     const comments = open.filter((n) => n.kind === 'comment').length
     const replies = open.filter((n) => n.reply).length
-    const values = open.length - comments
+    const picks = open.filter((n) => n.pick).length
+    const values = open.length - comments - picks
     const parts = [comments && `${comments} comment${comments === 1 ? '' : 's'}${replies ? ` (${replies === comments ? (comments === 1 ? 'a reply' : 'all replies') : replies === 1 ? 'one of them a reply' : `${replies} of them replies`} to your earlier answers)` : ''}`,
-      values && `${values} values note${values === 1 ? '' : 's'}`].filter(Boolean).join(' and ')
+      picks && `${picks} starred version${picks === 1 ? '' : 's'} (pick${picks === 1 ? '' : 's'})`,
+      values && `${values} values note${values === 1 ? '' : 's'}`].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')
     // tool ids are code identifiers; keep only that shape so nothing else rides along
     const tools = [...new Set(open.map((n) => n.tool).filter((t) => /^[\w:.-]{1,60}$/.test(t)))]
     const where = [...new Set(open.map((n) => relative(root, n.dir) || '.'))].join(', ')

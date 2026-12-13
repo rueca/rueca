@@ -9,6 +9,8 @@ export * from './link-notes'
 export * from './flow'
 export * from './FlowWires'
 export * from './tool'
+export * from './picks'
+export type { PickOption, Version } from './pick-list'
 // the engine underneath, so a tool imports from one place
 export { defineSchema, folder, p, humanize, type Schema, type SchemaValues } from '../core/schema'
 export { createParams, createItemParams, bindItem, useValues, type AnyParams, type ParamStore } from '../core/params'

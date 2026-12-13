@@ -52,6 +52,9 @@ export interface StudioSnapshot {
   /** a doc store's state, when given and under ~50 KB (share links don't carry docs) */
   doc?: { id: string; value: unknown } | { id: string; omitted: 'too large' }
   view: { width: number; height: number; theme: 'light' | 'dark' }
+  /** set when the snapshot is a starred version, not the state someone was in: its name, and the keys a version
+      holds. `changed` lists only those; the other values are just where the person happened to be */
+  pick?: { name: string; keys: string[] }
 }
 
 /** Where a comment points. x, y are in artboard units (0–1 across it): 'artboard' is a point on it, 'canvas' a point
@@ -99,6 +102,9 @@ export interface NoteInput {
 
 export interface CaptureSources {
   params: AnyParams
+  /** a kept state to describe instead of the current one (a pick): these values over the current ones. Its
+      snapshot carries no history steps and no playhead, since nobody walked there just now */
+  values?: Record<string, unknown>
   /** a joined createHistory, a doc store or the params store: where the step labels come from (default: params) */
   history?: HistoryLike
   clock?: { time(): number }
@@ -122,7 +128,8 @@ export function captureSnapshot(src: CaptureSources): StudioSnapshot {
   const { params } = src
   const defaults = params.getState().defaults as Record<string, unknown>
   const changed: Record<string, SnapshotChange> = {}
-  for (const [k, value] of Object.entries(params.toJSON({ changedOnly: true, shareable: true }))) {
+  const of = src.values
+  for (const [k, value] of Object.entries(params.toJSON({ changedOnly: true, shareable: true, of }))) {
     const d = params.defs[k] as { label?: string; hint?: string } | undefined
     changed[k] = { value, default: defaults[k], label: d?.label ?? humanize(k), ...(d?.hint ? { hint: d.hint } : {}) }
   }
@@ -132,16 +139,16 @@ export function captureSnapshot(src: CaptureSources): StudioSnapshot {
     // the cap is in bytes, as stored (UTF-8), not in UTF-16 characters
     doc = new TextEncoder().encode(JSON.stringify(value)).length > DOC_CAP ? { id: src.doc.id, omitted: 'too large' } : { id: src.doc.id, value }
   }
-  const t = src.clock?.time()
+  const t = of ? undefined : src.clock?.time()
   return {
     $v: 1,
     tool: params.id,
     schema: params.version,
     at: new Date().toISOString(),
-    url: params.shareURL(),
+    url: params.shareURL(of),
     changed,
-    values: params.toJSON({ shareable: true }) as Record<string, unknown>,
-    steps: stepsOf(src.history ?? params),
+    values: params.toJSON({ shareable: true, of }) as Record<string, unknown>,
+    steps: of ? [] : stepsOf(src.history ?? params),
     ...(t !== undefined && Number.isFinite(t) ? { t: Math.round(t) } : {}),
     ...(doc ? { doc } : {}),
     view: {

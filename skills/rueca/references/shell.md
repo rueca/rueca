@@ -10,6 +10,7 @@ Ask in this order. The first yes is its home, and it has no second one.
 | Is it… | It goes in | How |
 |---|---|---|
 | a place to go (a screen, a state, a section) | the left column | `<NavSection>` + `<NavItem>` in `nav` |
+| a version worth keeping, or options to compare | the left column's last section; side by side on the canvas | `usePicks`, `<PickList>`, `<PickBoard>` |
 | a value of the selected piece, or of the screen | the right column, Tweak | a line in a schema, drawn by `<Controls>` |
 | about how things move | the right column, Motion; its timeline docks below | a schema line; `dock: <MotionDock>` on that mode |
 | feedback | the right column, Notes | `useNotes` gives the panel |
@@ -81,6 +82,28 @@ const item = useItemParams(params, 'over', selected, (id) => schemaFor(id), (id)
 `'over'` is a `p.data<Record<string, …>>({})` in the main schema. Only what differs from the piece's own defaults
 is stored there, so "changed" means changed from how it was built, and one undo covers a whole drag. Build
 `schemaFor(id)` with that piece's real values as defaults.
+
+## Versions and picks
+
+```tsx
+const picks = usePicks(params, { keys: VERSION, options: OPTIONS })
+nav:     <NavSection title="Versions" actions={<PickActions picks={picks} />}><PickList picks={picks} /></NavSection>
+canvas:  {picks.board ? <PickBoard picks={picks} render={(values) => <Artifact values={values} />} /> : <FlowStage … />}
+```
+
+- A version is a complete set of the values named in `keys` (or every value in the share link, minus `except`).
+  An option is one you declare; a pick is one the person starred. Options stay in the list unstarred; a pick
+  exists while it is starred.
+- `S` stars the state on the canvas ("Pick A", "Pick B"), or toggles the star of the version it already is. A
+  click on a row opens that version as one undo step and leaves every other value alone.
+- `B` flips `picks.board`. `<PickBoard>` calls `render` once per version with the canvas's values and that
+  version's over them, so draw the artifact from the values you are given, not from the store. When the canvas
+  matches no version it gets a first tile, "Now", which can be starred there.
+- The board and the flow map both take the canvas: show one at a time, and neither in the present view (the
+  starter does this).
+- Starred versions go to the agent from the button under the list. `picks.copy` copies every starred one as a
+  prompt: offer it in `commands`. `picks.count` is how many are starred.
+- A tool with nothing to compare side by side passes `board: false` and leaves `<PickBoard>` out.
 
 ## Flows and motion
 
