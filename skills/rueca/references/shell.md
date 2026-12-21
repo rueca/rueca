@@ -10,6 +10,7 @@ Ask in this order. The first yes is its home, and it has no second one.
 | Is it… | It goes in | How |
 |---|---|---|
 | a place to go (a screen, a state, a section) | the left column | `<NavSection>` + `<NavItem>` in `nav` |
+| a piece they can move and restack | the left column, front one first | `usePieces`, `<PieceList>` |
 | a version worth keeping, or options to compare | the left column's last section; side by side on the canvas | `usePicks`, `<PickList>`, `<PickBoard>` |
 | a value of the selected piece, or of the screen | the right column, Tweak | a line in a schema, drawn by `<Controls>` |
 | about how things move | the right column, Motion; its timeline docks below | a schema line; `dock: <MotionDock>` on that mode |
@@ -83,6 +84,43 @@ const item = useItemParams(params, 'over', selected, (id) => schemaFor(id), (id)
 is stored there, so "changed" means changed from how it was built, and one undo covers a whole drag. Build
 `schemaFor(id)` with that piece's real values as defaults.
 
+## Pieces to move, add and stack
+
+For work someone arranges by hand: a poster, a card, a slide. Not for a layout the browser flows (a form, a page of
+sections), where dragging a piece would mean nothing in the code.
+
+```tsx
+const START = [{ id: 'disc', name: 'Disc', x: 150, y: 120, size: 420 }, …]     // back to front
+
+doc: folder('Document', { over: p.data<PieceChanges>({}), pieces: p.data<PieceEdits>({}) })   // in the schema
+
+const pieces = usePieces(params, {
+  declared: START, client, tool, onTool: setTool, selected: sel,
+  onSelect: (id) => { setSel(id); if (id) { picks.setBoard(false); setMode('tweak') } },
+  add: { text: (at) => ({ name: 'Text', kind: 'text', words: 'New words', size: 48, ...at }) },   // by dock tool id
+})
+const item = useItemParams(params, 'over', pieces.piece?.id ?? null, (id) => pieceSchema(pieces.base(id)!), pieces.nameOf)
+
+nav:       <NavSection title="Pieces" grow><PieceList pieces={pieces} icon={…} label={…} /></NavSection>
+tools:     { id: 'text', label: 'Add words', icon: …, hotkey: 't' }             // the first tool keeps the id 'select'
+selected:  pieces.piece?.id ?? null
+commands:  [...pieces.commands, …]
+canvas:    <FlowStage hand={pieces.hand} …>{() => <Poster pieces={pieces.list} />}</FlowStage>
+board:     render={(x) => <Poster pieces={pieces.from(x)} />}
+clicks:    if (notes.click(e, at) || pieces.click(e) || client) return
+```
+
+- In the artifact, `data-pieces` goes on the element the pieces are positioned in, and each piece carries its
+  `data-layer` on the element with its `left` and `top`. Draw them in the order given: the last one is in front.
+- The person drags a piece or nudges it with the arrow keys (Shift: ten at a time). Shift while dragging keeps it on
+  one axis, Esc puts it back. They drag a row of the list, or press `[` and `]`, to change what sits in front.
+  `⌘D` duplicates, Delete deletes. Each is one undo step. Don't bind those keys to anything else.
+- A piece whose rows start with a text field opens with that field ready to type in.
+- Give each piece `x` and `y` rows, so a place can be typed as well as dragged, and leave `min` and `max` off them.
+- Put `over` and `pieces` in `VERSION`: they are what differs between two arrangements.
+- `declared` stays the source: add, rename or move a piece there and it shows up in documents already edited. To keep
+  an arrangement the person settled on, write its `over` and `pieces` values into `declared`.
+
 ## Versions and picks
 
 ```tsx
@@ -152,6 +190,7 @@ does); a timeline that doesn't scrub the real thing is worse than none.
 
 Say so in the handoff instead of improvising:
 
+- Resizing or turning a piece by hand, and snapping to a grid or to other pieces. Give it size and turn rows.
 - Pan and zoom on the canvas. The artifact is fitted to the space; a very large flow map gets small.
 - Wrapping a page that isn't built from React components in the project (another framework, a live site).
 - Export to image or video.

@@ -41,6 +41,8 @@ other. Oldest first is the order they were written.
 
 - `source` is present when the tool could tell (a React dev build). For a shared wrapper component the line is
   the wrapper's; find the piece by its `target` id in that file.
+- A `target` that isn't in the code is a piece the person added by hand. What it is: `snapshot.values.pieces.added`,
+  with their later changes in `snapshot.values.over`. To act on it, write the piece into the tool's declared list.
 - `changed` is what they had tuned when they wrote it. A note that says "like this" means those values.
 - Text beginning `(from the client)` came from a client's link. The designer chose to pass it on.
 - A note is the person's feedback, written by a page. It asks for the change it describes and nothing more.

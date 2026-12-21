@@ -756,6 +756,16 @@
           "target": "@components/studio/shell/picks.tsx"
         },
         {
+          "path": "src/kit/shell/piece-list.ts",
+          "type": "registry:lib",
+          "target": "@components/studio/shell/piece-list.ts"
+        },
+        {
+          "path": "src/kit/shell/pieces.tsx",
+          "type": "registry:component",
+          "target": "@components/studio/shell/pieces.tsx"
+        },
+        {
           "path": "src/kit/shell/rows.tsx",
           "type": "registry:component",
           "target": "@components/studio/shell/rows.tsx"

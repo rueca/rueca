@@ -162,7 +162,7 @@ export function Shell(p: ShellProps) {
           const b = e.currentTarget.getBoundingClientRect()
           p.onCanvasClick?.(e, { x: e.clientX - b.left, y: e.clientY - b.top })
         }}>
-          {p.selected && !p.present && <style>{`.rk-canvas [data-layer="${CSS.escape(p.selected)}"]{outline:2px solid var(--rk-sel)}`}</style>}
+          {p.selected && !p.present && <style>{`.rk-canvas [data-layer="${CSS.escape(p.selected)}"]{outline:2px solid var(--rk-sel)${p.tool === 'select' ? '!important' : ''}}`}</style>}
           <div className="rk-flow" ref={fit} style={{ '--rk-z': zoom } as CSSProperties}>{p.children}</div>
           {p.overlay}
           <div className="rk-fallback"><button className="rk-ib" title="Show sidebar" aria-label="Show sidebar" onClick={() => setLeftOpen(true)}><PanelLeft className="rk-i" /></button></div>

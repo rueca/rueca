@@ -63,7 +63,7 @@ three-screen flow. Change it; don't start from an empty file.
   because the tool reads the URL and saved values on load.
 
 **3. Replace the artifact** (`screens.tsx`, `screens.css`) with the real screens, and `flow.ts` with their list.
-The artifact must know nothing about the tool. Four markers connect them:
+The artifact must know nothing about the tool. These markers connect them:
 
 | On your element | Meaning |
 |---|---|
@@ -71,6 +71,7 @@ The artifact must know nothing about the tool. Four markers connect them:
 | `data-layer="screen.piece"` | A piece someone can select, tune or comment on. Every meaningful block gets one. Pieces may nest (one slot inside a grid of times): a click picks the innermost. |
 | `data-go="screen"` | Tapping it leads to that screen. It goes on the **same element** as that trigger's `data-layer`, and that id is the link's `on`. Any element can be a trigger, not only a button. |
 | `data-flow-body` | The part of a screen that moves in a transition: the content, not the device frame. |
+| `data-pieces` | Only when the person should arrange things by hand (a poster, a card, a slide): the element those pieces are positioned in. Moving, adding and stacking come from `usePieces`; see `references/shell.md`. |
 
 Style it as if the tool weren't there: the tool resets nothing inside the artifact, so set `box-sizing`, the font and
 the colours on your own wrapper, and name your variables freely (the tool's own all start `--rk-`).
@@ -170,7 +171,7 @@ Read one only when you reach its row.
 
 | File | Read when |
 |---|---|
-| `references/shell.md` | You need something the starter doesn't show: another menu item, a third kind of row, per-screen motion, a tool, what belongs where |
+| `references/shell.md` | You need something the starter doesn't show: pieces to move, add and stack by hand, another menu item, a third kind of row, per-screen motion, a tool, what belongs where |
 | `references/notes.md` | A line says notes or picks are waiting, the person says "check the notes" or "I starred some", or you are answering one |
 | `references/figma.md` | The work starts from a Figma file, or the screens should end up in one |
 

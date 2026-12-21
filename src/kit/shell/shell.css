@@ -68,6 +68,7 @@
 .rk-li .rk-i{width:14px;height:14px;color:var(--rk-fg-3)}
 .rk-li[aria-current=true]{background:var(--rk-ctl-h);color:var(--rk-fg);font-weight:550}
 .rk-li.rk-sel{background:var(--rk-sel-t);color:var(--rk-fg)}.rk-li.rk-sel .rk-i{color:var(--rk-sel)}
+.rk-pieces{display:contents}.rk-li-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rk-li .rk-dot{margin-left:auto;width:16px;height:16px;border-radius:50%;background:var(--rk-note);color:#fff;font:600 9.5px/16px "Geist Mono Variable",monospace;text-align:center}
 .rk-sep{height:1px;background:var(--rk-line);margin:4px 0}
 .rk-navsec.rk-grow{flex:1;overflow:auto;border-top:1px solid var(--rk-line);margin-top:4px;padding-top:4px}
@@ -238,6 +239,8 @@
 .rk[data-tool=comment] .rk-canvas{cursor:crosshair}
 .rk[data-tool=comment] .rk-canvas [data-layer]:hover{outline:2px solid var(--rk-note)}
 .rk[data-tool=hand] .rk-canvas{cursor:grab}
+.rk-canvas:has([data-placing]){cursor:crosshair}
+.rk[data-tool=select]:not([data-present]) .rk-stage [data-pieces] [data-layer]{touch-action:none;user-select:none;-webkit-user-select:none}
 .rk-select{appearance:none;background:none;border:0;text-align:right;color:var(--rk-fg);padding:0 14px 0 0;max-width:140px}
 .rk-colorwell{width:16px;height:16px;border-radius:50%;border:0;padding:0;overflow:hidden;box-shadow:inset 0 0 0 .5px rgba(128,128,128,.4);background:var(--rk-c)}
 .rk-colorwell input{opacity:0;width:100%;height:100%}

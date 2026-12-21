@@ -14,9 +14,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import type { Clock } from '../core/clock'
 import { FlowWires } from './FlowWires'
+import type { PieceHand } from './pieces'
 import { goesBack, mainPath, nextFrom, screenTransition, transitionLanes, transitionLength, type Flow, type FlowPlaces, type FlowScreen, type TransitionSpec } from './flow'
 
-export function FlowStage({ ref, flow, places, current, ghost, map, children }: {
+export function FlowStage({ ref, flow, places, current, ghost, map, hand, children }: {
   ref?: Ref<HTMLDivElement>
   flow: Flow
   places: FlowPlaces
@@ -25,10 +26,12 @@ export function FlowStage({ ref, flow, places, current, ghost, map, children }: 
   ghost?: string | null
   /** show every screen, laid out, with the links between them */
   map?: boolean
+  /** dragging pieces on the canvas (usePieces' `hand`) */
+  hand?: PieceHand
   children: (screen: FlowScreen, state: { current: boolean }) => ReactNode
 }) {
   return (
-    <div ref={ref} className="rk-stage" data-map={map || undefined}>
+    <div ref={ref} className="rk-stage" data-map={map || undefined} {...(map ? {} : hand)}>
       {flow.screens.map((s, i) => (
         <div key={s.id} className="rk-scr" data-s={s.id} data-current={s.id === current || undefined} data-flow-ghost={(!map && s.id === ghost) || undefined}
           style={{ gridColumn: (places[s.id]?.col ?? 0) + 1, gridRow: (places[s.id]?.row ?? 0) + 1 }}>
