@@ -4,6 +4,9 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run sync",
   "outputDirectory": "public",
+  "redirects": [
+    { "source": "/next/", "destination": "/next", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/", "destination": "https://rueca-next.vercel.app/" },
     { "source": "/gate/:file", "destination": "https://rueca-next.vercel.app/gate/:file" },
