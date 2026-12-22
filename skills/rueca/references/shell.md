@@ -38,7 +38,8 @@ Tests the finished tool should pass:
 <Shell
   selected={id}            // a data-layer id: the shell outlines it; the artifact needn't know about selection
   presence={…}             // beside ▶ and Share: who is here. <Presence agentBusy /> draws the agent
-  locked                   // a client link on a phone: no way out of the present view (useClientMode's `forced`)
+  locked                   // opened from a client link, or on a phone: no way out of the present view, and the tool's
+                           // own keys (undo, S, ⌘K) are off, whoever bound them. Pass useClientMode's `forced`
   onEscape={() => handled} // Esc, after the shell's own steps: clear your selection, return true if you did
 />
 ```
@@ -137,6 +138,12 @@ canvas:  {picks.board ? <PickBoard picks={picks} render={(values) => <Artifact v
 - A version is a complete set of the values named in `keys` (or every value in the share link, minus `except`).
   An option is one you declare; a pick is one the person starred. Options stay in the list unstarred; a pick
   exists while it is starred.
+- An option keeps what the person changes on it when they open another one, and in every link, so a client sees each
+  direction as it was left. That needs `tuned: p.data<Tunings>({})` in the schema (the starter has it); the kit reads
+  and writes it, so never put it in `VERSION` or set it yourself. A changed option gets a reset in its row. `S` on one
+  keeps a copy as a pick.
+- Change an option in `OPTIONS` and the open tool follows: your new value shows wherever the person hadn't changed the
+  old one, and their own changes stay on top.
 - `S` stars the state on the canvas ("Pick A", "Pick B"), or toggles the star of the version it already is. A
   click on a row opens that version as one undo step and leaves every other value alone.
 - A pick also keeps where it was starred: the `where` keys (the current screen), and the playhead when `playhead`
@@ -147,6 +154,15 @@ canvas:  {picks.board ? <PickBoard picks={picks} render={(values) => <Artifact v
   matches no version it gets a first tile, "Now", which can be starred there.
 - The board and the flow map both take the canvas: show one at a time, and neither in the present view (the
   starter does this).
+- `picks.version()` is the version the canvas is on, `{ name, tuned? }`. To let a client step through the directions
+  instead of a flow, give them the stepper:
+  ```tsx
+  const at = OPTIONS.findIndex((o) => o.name === picks.version()?.name)
+  const go = (i: number) => (OPTIONS[i] ? () => picks.open(OPTIONS[i].name) : undefined)
+  clientNav={client ? { label: `${OPTIONS[at]?.name} ${at + 1}/${OPTIONS.length}`, onNext: go(at + 1), onPrev: go(at - 1) } : undefined}
+  ```
+- Give `picks` to `useNotes`. A comment then says which direction it was written on, its pin shows only there, and
+  opening it goes there. Keep a piece's `data-layer` id the same in every direction.
 - Starred versions go to the agent from the button under the list. `picks.copy` copies every starred one as a
   prompt: offer it in `commands`. `picks.count` is how many are starred.
 - A tool with nothing to compare side by side passes `board: false` and leaves `<PickBoard>` out.

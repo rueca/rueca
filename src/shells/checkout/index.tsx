@@ -3,7 +3,7 @@
    every note for free. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { CircleDot, Eye, Link, List, MessageCircle, MousePointer2, RectangleHorizontal, Redo2, RotateCcw, Square, Type, Undo2, Workflow } from 'lucide-react'
-import { Controls, Crumb, FlowStage, IconButton, MotionDock, NavItem, NavSection, PanelHead, PickActions, PickBoard, PickList, Presence, Section, SegRow, Shell, clientLink, copyText, createClock, createParams, defineFlow, defineSchema, folder, layoutFlow, p, shellToast, useClientMode, useFlowPlayer, useHistoryHotkeys, useHotkeys, useItemParams, useNotes, usePicks, useValues, type Arrive } from '@kit/shell'
+import { Controls, Crumb, FlowStage, IconButton, MotionDock, NavItem, NavSection, PanelHead, PickActions, PickBoard, PickList, Presence, Section, SegRow, Shell, clientLink, copyText, createClock, createParams, defineFlow, defineSchema, folder, layoutFlow, p, shellToast, useClientMode, useFlowPlayer, useHistoryHotkeys, useHotkeys, useItemParams, useNotes, usePicks, useValues, type Arrive, type Tunings } from '@kit/shell'
 import { Device, HOTSPOTS, LAYERS, ProtoCtx, SCREENS, screenOf, type LayerKind, type LayerProps } from './screens'
 import './proto.css'
 
@@ -47,6 +47,7 @@ const schema = defineSchema({
     screen: p.select('cart', SCREENS.map((s) => s.id)),
     layers: p.data<Record<string, LayerProps>>({}),
     arrive: p.data<Record<string, Arrive>>({}),
+    tuned: p.data<Tunings>({}),
   }),
 })
 const params = createParams(schema, { id: 'checkout', version: 1 })
@@ -150,7 +151,7 @@ export default function Checkout() {
   }
 
   const notes = useNotes(params, {
-    clock, client, tool, onTool: setTool, showPins: mode === 'notes', title: 'Checkout',
+    picks, clock, client, tool, onTool: setTool, showPins: mode === 'notes', title: 'Checkout',
     labelFor: (target) => `${screenOf(target)?.name ?? ''} · ${LAYERS[target]?.name ?? target}`,
     onGo: (target) => { const s = target && screenOf(target); if (s) setScreen(s.id); setMap(false); setMode('notes') },
   })

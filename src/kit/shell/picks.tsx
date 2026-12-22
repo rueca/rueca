@@ -6,17 +6,21 @@
 
    S stars the state on the canvas, B opens the board. A pick remembers the screen (`where`) and, starred in Motion,
    the playhead (`playhead`): a click on it in the list goes back there; the board keeps you on your screen. A starred version goes to the agent as a `values` note
-   (.rueca/notes, the same files as comments) marked `snapshot.pick`; with no dev server it leaves as a prompt. */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+   (.rueca/notes, the same files as comments) marked `snapshot.pick`; with no dev server it leaves as a prompt.
+
+   With `tuned: p.data<Tunings>({})` in the schema, an option keeps what is changed on it when another is opened, in
+   the client's link too, and a change to that option in the code still comes through. */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
 import { equal } from '../core/schema'
-import { LayoutGrid, Send, Star } from 'lucide-react'
+import { LayoutGrid, RotateCcw, Send, Star } from 'lucide-react'
 import type { AnyParams } from '../core/params'
 import { copyText } from '../core/io'
 import { useHotkeys } from '../core/hotkeys'
 import { deleteNote, findNotesEndpoint, sendNote } from '../core/notes'
-import { boardTiles, formatPicksPrompt, listPicks, nextPickName, pickKeys, pickSnapshot, placeKeys, readPickStore, versionOf, type Kept, type PickOption, type PickStore, type Version } from './pick-list'
+import { asBuilt, boardTiles, catchUp, differing, formatPicksPrompt, fullVersion, leaveFor, listPicks, nextPickName, openVersion, pickKeys, pickSnapshot, placeKeys, readPickStore, readTunings, same, versionOf, type Kept, type PickOption, type PickStore, type Version } from './pick-list'
 import { IconButton, shellToast } from './Shell'
+import { isClientLink } from './tool'
 
 export function usePicks(params: AnyParams, o: {
   /** versions the tool offers ("three directions"): each is the defaults with these values over them */
@@ -26,6 +30,9 @@ export function usePicks(params: AnyParams, o: {
   keys?: string[]
   /** …or name the ones that are about viewing, not the design, and are left as they are: the current screen, the device frame */
   except?: string[]
+  /** the schema key that keeps each option's own changes, a `p.data<Tunings>({})` (default 'tuned'). Without it an
+      option always opens as it was built */
+  tuned?: string
   /** false when the tool draws no <PickBoard>: B is left alone */
   board?: boolean
   /** where the person is, as schema keys (the current screen): a pick keeps them, and going back to it from the
@@ -38,7 +45,8 @@ export function usePicks(params: AnyParams, o: {
   onOpen?: (pick: Version) => void
 } = {}) {
   const only = o.keys?.join('|'), except = o.except?.join('|'), wh = o.where?.join('|')
-  const keys = useMemo(() => pickKeys(params, { keys: only?.split('|'), except: except?.split('|') }), [params, only, except])
+  const kept = o.tuned ?? 'tuned', tunedKey = params.defs[kept]?.type === 'data' ? kept : null
+  const keys = useMemo(() => pickKeys(params, { keys: only?.split('|'), except: [...(except?.split('|') ?? []), ...(tunedKey ? [tunedKey] : [])] }), [params, only, except, tunedKey])
   const place = useMemo(() => placeKeys(params, wh?.split('|'), keys), [params, wh, keys])
   const storage = `studio:${params.id}:picks`
   const [store, setStore] = useState<PickStore>(() => { try { return readPickStore(JSON.parse(localStorage.getItem(storage) ?? 'null'), params, keys, place) } catch { return readPickStore(null, params, keys, place) } })
@@ -48,42 +56,101 @@ export function usePicks(params: AnyParams, o: {
   const [online, setOnline] = useState(false)
   useEffect(() => { let live = true; findNotesEndpoint().then((u) => { if (live) setOnline(!!u) }); return () => { live = false } }, [])
 
-  const list = listPicks(store, o.options ?? [], params, keys, values)
+  const options = o.options ?? []
+  /** the versions for a state of the store: the one being drawn, or (in a handler) the one it holds by now */
+  const read = (v: Record<string, unknown>) => {
+    const tuned = tunedKey ? readTunings(v[tunedKey], options, params, keys) : null
+    return { values: v, tuned, open: tuned ? openVersion(tuned, options, params, keys, v) : {}, list: listPicks(store, options, params, keys, v, tuned) }
+  }
+  const live = () => read(params.values() as Record<string, unknown>)
+  const list = read(values).list
   const current = list.find((p) => p.current)
   const starred = list.filter((p) => p.star)
   const unsent = starred.filter((p) => !p.sent)
 
+  /* An option changed in the code since this browser last saw it (the agent answered a note) reaches the canvas, and
+     the changes kept for it, under the person's own. A client's link shows what was sent, so it is left alone. */
+  const built = JSON.stringify(asBuilt(options, params, keys))
+  useLayoutEffect(() => {
+    if (!tunedKey || !options.length || isClientLink()) return
+    const at = `studio:${params.id}:built`
+    try {
+      const was = localStorage.getItem(at)
+      if (was === built) return
+      const now = live(), next = was ? catchUp(JSON.parse(was), now.tuned ?? {}, options, params, keys, now.values) : null
+      if (next) params.replace({ ...next.values, [tunedKey]: next.tuned }, { history: false })
+      localStorage.setItem(at, built)
+    } catch { /* private mode: nothing is remembered between visits, so nothing can be behind */ }
+  }, [params, built, tunedKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (import.meta.env?.DEV && options.length > 1 && !tunedKey) console.warn('[rueca] options lose what is changed on them when another is opened. Add `tuned: p.data<Tunings>({})` to the schema to keep it.')
+  }, [options.length, tunedKey])
+
   /** a version left the starred set: forget that it was sent, and take its note back out of the agent's folder */
   const unsend = (s: PickStore, name: string) => {
-    const { [name]: id, ...sent } = s.sent
+    const { [name]: id, ...sent } = s.sent, { [name]: _as, ...as } = s.as ?? {}
     if (id && id !== 'copied') deleteNote(id).catch(() => { /* the folder is the agent's to tidy if the server is gone */ })
-    return sent
+    return { sent, as }
   }
   const toggle = (name: string) => {
     const p = list.find((x) => x.name === name)
     if (!p) return
-    if (p.own) { setStore((s) => ({ ...s, own: s.own.filter((x) => x.name !== name), sent: unsend(s, name) })); shellToast(`${name} removed`) }
-    else if (p.star) setStore((s) => ({ ...s, stars: s.stars.filter((x) => x !== name), sent: unsend(s, name) }))
+    if (p.own) {
+      const { tuned } = live()
+      if (tunedKey && tuned?.pick && tuned.at === name) params.replace({ [tunedKey]: { ...tuned, at: '', pick: undefined } }, { history: false })
+      setStore((s) => ({ ...s, own: s.own.filter((x) => x.name !== name), ...unsend(s, name) })); shellToast(`${name} removed`)
+    }
+    else if (p.star) setStore((s) => ({ ...s, stars: s.stars.filter((x) => x !== name), ...unsend(s, name) }))
     else setStore((s) => ({ ...s, stars: [...s.stars, name] }))
   }
-  /** star the state on the canvas: a new pick, or the star of the version it already is */
+  /** star the state on the canvas: a new pick, or the star of the version it already is. An option changed by hand is
+      a state of its own: it becomes a pick, and the option goes on from there */
   const star = () => {
-    if (current) return toggle(current.name)
+    if (current && !current.tuned) return toggle(current.name)
     const name = nextPickName(list.map((p) => p.name))
     const t = o.playhead ? o.playhead.time() : NaN
     const kept: Kept = { name, values: structuredClone(versionOf(keys, values)), at: new Date().toISOString(), ...(place.length ? { where: structuredClone(versionOf(place, values)) } : {}), ...(Number.isFinite(t) ? { t: Math.max(0, Math.round(t)) } : {}) }
     setStore((s) => ({ ...s, own: [...s.own, kept] }))
     shellToast(`Starred as ${name}`)
   }
+  /** what else changes when a version is opened: which one that is, and what the one being left keeps */
+  const opening = (p: Pick<Version, 'name' | 'own'>, now: ReturnType<typeof read>) => (tunedKey && now.tuned ? { [tunedKey]: leaveFor(p, now.tuned, options, params, keys, now.values) } : {})
+  /** put an option back as it was built, open or not, as one undo step */
+  const reset = (name: string) => {
+    const { tuned, open: at } = live(), option = options.find((x) => x.name === name)
+    if (!tunedKey || !tuned || !option) return
+    const { [name]: _mine, ...of } = tuned.of ?? {}
+    params.patch(structuredClone(at.option === option ? { ...fullVersion(params, keys, option.values), [tunedKey]: { ...tuned, at: name } } : { [tunedKey]: { ...tuned, of } }), { label: `Reset ${name}` })
+  }
+
+  /** the version the canvas is on, by name, and which of its values were changed by hand since: what a note says
+      it was written on. Undefined when it is none */
+  const version = (): { name: string; tuned?: string[] } | undefined => {
+    const now = live(), name = now.open.name ?? now.list.find((p) => p.current)?.name
+    if (!name) return undefined
+    const p = now.list.find((x) => x.name === name), changed = p?.own ? differing(keys, now.values, p.values) : p?.tuned
+    return { name, ...(changed?.length ? { tuned: changed } : {}) }
+  }
+  /** every value as it would be with that version open (for a note about a version that isn't), or null if it is gone */
+  const stateOf = (name: string): { values: Record<string, unknown>; tuned?: string[] } | null => {
+    const now = live(), p = now.list.find((x) => x.name === name)
+    if (name === now.open.name) return { values: now.values, tuned: version()?.tuned }
+    return p ? { values: { ...now.values, ...p.values, ...opening(p, now) }, tuned: p.tuned } : null
+  }
+  /** is this an option other than the open one? What is said about it doesn't belong on the canvas right now */
+  const elsewhere = (name: string | undefined) => { const at = live().open; return !!tunedKey && !!name && at.name !== name && options.some((x) => x.name === name) }
+
   /** put a version on the canvas, as one undo step. From the list a pick also takes you back to where it was
       starred (its screen, its playhead); `here` (the board) leaves you where you are */
   const seek = useRef<number | null>(null)
   const [, bump] = useState(0)
   const open = (name: string, how: { here?: boolean } = {}) => {
-    const p = list.find((x) => x.name === name)
+    const now = live(), p = now.list.find((x) => x.name === name)
     if (!p) return
-    const there = !how.here && p.where && !place.every((k) => equal(p.where![k], values[k])) ? p.where : null
-    if (!p.current || there) params.patch(structuredClone({ ...there, ...p.values }), { label: name })
+    const there = !how.here && p.where && !place.every((k) => equal(p.where![k], now.values[k])) ? p.where : null
+    const to = opening(p, now)
+    if (there || !same(keys, p.values, now.values)) params.patch(structuredClone({ ...there, ...p.values, ...to }), { label: name })
+    else if (Object.keys(to).length) params.replace(structuredClone(to), { history: false })   // it looks the same: not an undo step
     if (how.here) return
     seek.current = p.t ?? null
     if (p.t !== undefined) bump((n) => n + 1)   // a render to land the playhead in, even when nothing else changed
@@ -98,13 +165,13 @@ export function usePicks(params: AnyParams, o: {
     if (clock) requestAnimationFrame(() => { clock.pause(); clock.seek(t) })
   })
 
-  const describe = (ps: Version[]) => ps.map((p) => ({ name: p.name, snapshot: pickSnapshot(params, keys, p) }))
+  const describe = (ps: Version[]) => { const now = live(); return ps.map((p) => ({ name: p.name, snapshot: pickSnapshot(params, keys, p, opening(p, now)) })) }
   const count = (n: number) => `${n} ${n === 1 ? 'pick' : 'picks'}`
   /** the starred versions the agent hasn't had yet: to its folder, or to the clipboard as a prompt */
   const send = async () => {
     if (!unsent.length) return
     const items = describe(unsent)
-    const ids: Record<string, string> = {}
+    const ids: Record<string, string> = {}, as = Object.fromEntries(unsent.filter((p) => !p.own).map((p) => [p.name, structuredClone(p.values)]))
     if (online) {
       try { for (const i of items) ids[i.name] = (await sendNote({ kind: 'values', text: `Starred: ${i.name}`, snapshot: i.snapshot })).id } catch { /* what did go is recorded below */ }
       const went = Object.keys(ids).length
@@ -114,7 +181,9 @@ export function usePicks(params: AnyParams, o: {
       for (const i of items) ids[i.name] = 'copied'
       shellToast('Copied as a prompt: paste it to your agent')
     }
-    setStore((s) => ({ ...s, sent: { ...s.sent, ...ids } }))
+    // an option sent again after more changes replaces its earlier note
+    for (const name of Object.keys(ids)) if (store.sent[name] && store.sent[name] !== 'copied') deleteNote(store.sent[name]).catch(() => { /* as in unsend */ })
+    setStore((s) => ({ ...s, sent: { ...s.sent, ...ids }, as: { ...s.as, ...Object.fromEntries(Object.entries(as).filter(([k]) => k in ids)) } }))
   }
   /** every starred version as a prompt, sent before or not (for the palette) */
   const copy = async () => {
@@ -131,7 +200,8 @@ export function usePicks(params: AnyParams, o: {
   }, [withBoard])
 
   return {
-    list, current, star, toggle, open, send, copy, online,
+    list, current, star, toggle, open, reset, send, copy, online,
+    version, stateOf, elsewhere, tunedKey,
     /** every value on the canvas right now, the ones no version holds included */
     values,
     /** the board's tiles: every version, and the canvas's own state first when it is none of them */
@@ -150,15 +220,17 @@ function StarButton({ on, label, onClick }: { on: boolean; label: string; onClic
 
 /** The two actions on the Versions header: star what you see, and the board. */
 export function PickActions({ picks }: { picks: Picks }) {
+  const starred = !!picks.current?.star && !picks.current.tuned
   return (
     <>
-      <IconButton small label={picks.current?.star ? 'Starred  S' : 'Star what you see  S'} pressed={!!picks.current?.star} onClick={picks.star}><Star className="rk-i" /></IconButton>
+      <IconButton small label={starred ? 'Starred  S' : 'Star what you see  S'} pressed={starred} onClick={picks.star}><Star className="rk-i" /></IconButton>
       <IconButton small label="Compare side by side  B" pressed={picks.board} onClick={() => picks.setBoard(!picks.board)}><LayoutGrid className="rk-i" /></IconButton>
     </>
   )
 }
 
-/** The versions as rows in the left column: click one to see it, star or unstar it at the row's end. */
+/** The versions as rows in the left column: click one to see it, star or unstar it at the row's end. One changed by
+    hand can be put back as it was built. */
 export function PickList({ picks }: { picks: Picks }) {
   return (
     <>
@@ -166,6 +238,7 @@ export function PickList({ picks }: { picks: Picks }) {
       {picks.list.map((p) => (
         <div key={p.name} className="rk-pk" data-current={p.current || undefined}>
           <button type="button" aria-current={p.current || undefined} onClick={() => picks.open(p.name)}>{p.name}{p.sent && <small>Sent</small>}</button>
+          {p.tuned && <button type="button" className="rk-star" title={`Reset ${p.name}`} aria-label={`Reset ${p.name}`} onClick={() => picks.reset(p.name)}><RotateCcw className="rk-i" /></button>}
           <StarButton on={p.star} label={p.star ? (p.own ? `Remove ${p.name}` : `Unstar ${p.name}`) : `Star ${p.name}`} onClick={() => picks.toggle(p.name)} />
         </div>
       ))}
@@ -184,7 +257,7 @@ export function PickBoard({ picks, render }: { picks: Picks; render: (values: Re
   return (
     <div className="rk-board" style={{ gridTemplateColumns: `repeat(${Math.min(tiles.length, 4)}, max-content)` }}>
       {tiles.map((p) => (
-        <div key={p.now ? ' now' : p.name} className="rk-tile" data-current={p.current || undefined}>
+        <div key={p.now ? ' now' : p.name} className="rk-tile" data-version={p.now ? undefined : p.name} data-current={p.current || undefined}>
           <div className="rk-tile-h"><span>{p.name}</span>
             <StarButton on={p.star} label={p.now ? 'Star this  S' : p.star ? (p.own ? `Remove ${p.name}` : `Unstar ${p.name}`) : `Star ${p.name}`} onClick={() => (p.now ? picks.star() : picks.toggle(p.name))} />
           </div>

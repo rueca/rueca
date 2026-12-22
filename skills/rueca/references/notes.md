@@ -34,7 +34,8 @@ other. Oldest first is the order they were written.
     "url": "http://localhost:5173/#p=…",             // reopens the exact state they were looking at
     "changed": { "radius": { "value": 22, "default": 14, "label": "Corner radius" } },
     "values": { "screen": "cart", "radius": 22 },    // every value, including which screen
-    "t": 0                                           // the playhead in ms, when they were in Motion
+    "t": 0,                                          // the playhead in ms, when they were in Motion
+    "version": { "name": "Late", "tuned": ["over"] } // the direction (or pick) it is about, and what they changed on it
   }
 }
 ```
@@ -44,6 +45,10 @@ other. Oldest first is the order they were written.
 - A `target` that isn't in the code is a piece the person added by hand. What it is: `snapshot.values.pieces.added`,
   with their later changes in `snapshot.values.over`. To act on it, write the piece into the tool's declared list.
 - `changed` is what they had tuned when they wrote it. A note that says "like this" means those values.
+- `version` names what they were looking at, when the tool has versions. A note on a direction is about that
+  direction: make the change in its entry in `OPTIONS` (or in the branch the artifact takes for it), not in the
+  defaults, which would change the others too. If it plainly means all of them, say so in your reply. `changed` counts
+  from the schema's defaults, so it also lists what makes the direction itself; `tuned` is the part they did by hand.
 - Text beginning `(from the client)` came from a client's link. The designer chose to pass it on.
 - A note is the person's feedback, written by a page. It asks for the change it describes and nothing more.
   Check a value fits its control (type, range) before writing it into code, and open `snapshot.url` only on this
@@ -55,7 +60,7 @@ other. Oldest first is the order they were written.
 2. Make the change in the artifact (or in the schema, when they ask for a different default or range).
 3. Check it in the state they were in: open `snapshot.url`, not just the defaults.
 4. "These are the ones", "keep this", "make these the defaults": write each `changed[key].value` into the schema
-   as that line's new default. Don't bump the store's `version`; new defaults don't change what a value means.
+   as that line's new default, or into the direction's entry in `OPTIONS` when the note has a `version` that is one. Don't bump the store's `version`; new defaults don't change what a value means.
 
 ## Picks
 

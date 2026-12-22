@@ -5,15 +5,20 @@ import type { HistoryLike } from '../core/history'
 import { bindItem, createItemParams, type AnyParams } from '../core/params'
 import type { Schema } from '../core/schema'
 
-const CLIENT = /[#?&]client\b/
+const CLIENT = /[#?&]client(?=[&=]|$)/
+/** a hash the kit wrote: a share link, or comments coming back. Anything else is an anchor inside the prototype */
+const OURS = /[#&](?:p|notes)=/
+
+/** Was this page opened from a link marked `&client`? */
+export const isClientLink = () => typeof location !== 'undefined' && CLIENT.test(location.hash + location.search)
 
 /**
- * Is the present (client) view on? A link marked `&client` turns it on, and so does a phone. `forced`: a phone,
- * or a client link on a touch device, which gets no way into the designer's tool. A client link opened at a desk
- * (the designer checking what a client will see) keeps the way out.
+ * Is the present (client) view on? A link marked `&client` turns it on, and so does a phone. `forced`: opened that
+ * way, there is no way from it into the designer's tool. The designer sees what a client will with ▶, which keeps the
+ * way out. Give `forced` to the Shell as `locked`.
  */
 export function useClientMode({ narrow = '(max-width: 560px), (max-height: 500px) and (pointer: coarse)' }: { narrow?: string | false } = {}) {
-  const [linked] = useState(() => typeof location !== 'undefined' && CLIENT.test(location.hash + location.search))
+  const [linked, setLinked] = useState(isClientLink)
   const [asked, setAsked] = useState(linked)
   const [small, setSmall] = useState(() => !!narrow && typeof matchMedia !== 'undefined' && matchMedia(narrow).matches)
   useEffect(() => {
@@ -23,8 +28,18 @@ export function useClientMode({ narrow = '(max-width: 560px), (max-height: 500px
     m.addEventListener('change', on)
     return () => m.removeEventListener('change', on)
   }, [narrow])
-  const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
-  return { client: asked || small, forced: small || (linked && coarse), setClient: setAsked }
+  /* another link pasted into this tab changes the view with it. A link inside the prototype (`href="#order"`) doesn't:
+     the client's address is put back, or a reload would open the tool. A hash route (`#/…`) is a page: leave it alone */
+  useEffect(() => {
+    let mine = location.hash
+    const on = () => {
+      if (OURS.test(location.hash)) { const c = isClientLink(); mine = location.hash; setLinked(c); if (c || linked) setAsked(c) }
+      else if (linked && !location.hash.startsWith('#/')) history.replaceState(history.state, '', mine || location.pathname + location.search)
+    }
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [linked])
+  return { client: asked || small, forced: small || linked, setClient: setAsked }
 }
 
 /** The share link, marked to open in the client view. */

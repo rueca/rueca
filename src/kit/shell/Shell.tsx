@@ -15,7 +15,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, PanelLeft, PanelLeftClose, Play
 import '@fontsource-variable/inter'
 import '@fontsource-variable/geist-mono'
 import './shell.css'
-import { useHotkeys } from '../core/hotkeys'
+import { pauseHotkeys, useHotkeys } from '../core/hotkeys'
 import { useTheme } from '../core/theme'
 import { roveKey } from './rows'
 
@@ -51,7 +51,7 @@ export interface ShellProps {
   clientNav?: { label: string; onPrev?: () => void; onNext?: () => void }
   /** the client's one action (send their comments): the only filled button in the present view */
   clientAction?: { label: string; onSelect: () => void }
-  /** a client link can't leave the present view */
+  /** a client's link: there is no way out of the present view, and only its own keys work (Esc, ← →, its tools') */
   locked?: boolean
   /** everything reachable from ⌘K */
   commands?: ShellCommand[]
@@ -124,15 +124,20 @@ export function Shell(p: ShellProps) {
   }, [])
   useEffect(() => { window.dispatchEvent(new Event(LAYOUT_EVENT)) })
 
+  /* a client's link: the tool's own keys (undo, star, ⌘K…) are off, whoever bound them */
+  const closed = p.present && !!p.locked
+  useEffect(() => (closed ? pauseHotkeys() : undefined), [closed])
   const hotkeys: Record<string, { run: () => void; label: string; group: string }> = {
-    'mod+k': { run: () => setPalette((o) => !o), label: 'Search actions', group: 'View' },
-    'mod+\\': { run: () => !p.locked && p.onPresent(!p.present), label: 'Present', group: 'View' },
-    esc: { run: () => { if (palette) return setPalette(false); if (p.tool !== p.tools[0].id) return p.onTool(p.tools[0].id); if (p.onEscape?.()) return; if (p.present && !p.locked) p.onPresent(false) }, label: 'Back out one step', group: 'View' },
+    ...(closed ? {} : {
+      'mod+k': { run: () => setPalette((o) => !o), label: 'Search actions', group: 'View' },
+      'mod+\\': { run: () => p.onPresent(!p.present), label: 'Present', group: 'View' },
+    }),
+    esc: { run: () => { if (palette) return setPalette(false); if (p.tool !== p.tools[0].id) return p.onTool(p.tools[0].id); if (p.onEscape?.()) return; if (p.present && !closed) p.onPresent(false) }, label: 'Back out one step', group: 'View' },
   }
   if (p.present && p.clientNav?.onNext) hotkeys.arrowright = { run: p.clientNav.onNext, label: 'Next screen', group: 'Present' }
   if (p.present && p.clientNav?.onPrev) hotkeys.arrowleft = { run: p.clientNav.onPrev, label: 'Previous screen', group: 'Present' }
   for (const t of tools) if (t.hotkey) hotkeys[t.hotkey] = { run: () => p.onTool(t.id), label: t.label, group: 'Tools' }
-  useHotkeys(hotkeys, [palette, p.tool, p.present, p.locked, tools.map((t) => t.id).join(), !!p.clientNav?.onNext, !!p.clientNav?.onPrev])
+  useHotkeys(hotkeys, [palette, p.tool, p.present, p.locked, tools.map((t) => t.id).join(), !!p.clientNav?.onNext, !!p.clientNav?.onPrev], { modal: closed })
 
   const commands = useMemo<ShellCommand[]>(() => [
     ...p.modes.map((m) => ({ label: m.label, run: () => p.onMode(m.id) })),
@@ -178,14 +183,14 @@ export function Shell(p: ShellProps) {
 
           <div className="rk-client">
             <div className="rk-cname"><i className="rk-mark" />{p.name}</div>
-            {!p.locked && <button className="rk-exit" onClick={() => p.onPresent(false)}>Exit preview <kbd className="rk-kbd">Esc</kbd></button>}
+            {!closed && <button className="rk-exit" onClick={() => p.onPresent(false)}>Exit preview <kbd className="rk-kbd">Esc</kbd></button>}
             {(tools.length > 0 || p.clientAction || p.clientNav) && <div className="rk-cbar">
               {p.clientNav && <div className="rk-step"><button aria-label="Previous screen" disabled={!p.clientNav.onPrev} onClick={p.clientNav.onPrev}><ChevronLeft className="rk-i" /></button><span>{p.clientNav.label}</span><button aria-label="Next screen" disabled={!p.clientNav.onNext} onClick={p.clientNav.onNext}><ChevronRight className="rk-i" /></button><i className="rk-dv" /></div>}
               {tools.map((t) => <button key={t.id} aria-pressed={t.id === p.tool} onClick={() => p.onTool(t.id === p.tool ? p.tools[0].id : t.id)}>{t.icon}{t.label}</button>)}
               {p.clientAction && <button className="rk-primary" onClick={p.clientAction.onSelect}>{p.clientAction.label}</button>}</div>}
           </div>
 
-          {palette && <Palette commands={commands} onClose={() => setPalette(false)} />}
+          {palette && !closed && <Palette commands={commands} onClose={() => setPalette(false)} />}
           {toast && <div className="rk-toast" role="status">{toast}</div>}
         </div>
 

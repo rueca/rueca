@@ -10,7 +10,7 @@ export * from './flow'
 export * from './FlowWires'
 export * from './tool'
 export * from './picks'
-export type { PickOption, Version } from './pick-list'
+export type { PickOption, Tunings, Version } from './pick-list'
 export * from './pieces'
 export type { PieceBase, PieceChanges, PieceEdits } from './piece-list'
 // the engine underneath, so a tool imports from one place

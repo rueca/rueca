@@ -14,6 +14,7 @@ import { locateElement, sourceLabel } from './locate'
 import { packComments, unpackComments } from './link-notes'
 import { LAYOUT_EVENT, shellToast, useShellRoot } from './Shell'
 import { PanelHead, Crumb } from './rows'
+import type { Picks } from './picks'
 
 export interface Draft { id: string; text: string; target: string; x: number; y: number; snapshot: StudioSnapshot; from?: 'client'; source?: NoteSource }
 export interface NoteView {
@@ -30,7 +31,17 @@ export interface NoteView {
   sentId?: string
 }
 
-export function useNoteQueue(params: AnyParams, clock?: { time(): number }) {
+export function useNoteQueue(params: AnyParams, clock?: { time(): number }, picks?: Picks) {
+  const versions = useRef(picks)
+  versions.current = picks
+  /** the state a note is written on, and the version that is; or, given a name, that version's state */
+  const snap = useCallback((name?: string): StudioSnapshot => {
+    const v = versions.current, there = name ? v?.stateOf(name) : null
+    const s = captureSnapshot(there ? { params, values: there.values } : { params, clock })
+    const on = name ? { name, ...(there?.tuned?.length ? { tuned: there.tuned } : {}) } : v?.version()
+    if (v?.tunedKey) delete s.changed[v.tunedKey]   // the other versions' changes: not what this note is about
+    return on ? { ...s, version: on } : s
+  }, [params, clock])
   const key = `studio:${params.id}:drafts`
   const [drafts, setDrafts] = useState<Draft[]>(() => { try { const d = JSON.parse(localStorage.getItem(key) ?? '[]'); return Array.isArray(d) ? d.filter((x) => x && typeof x.text === 'string' && x.text.trim()) : [] } catch { return [] } })
   useEffect(() => { try { drafts.length ? localStorage.setItem(key, JSON.stringify(drafts)) : localStorage.removeItem(key) } catch { /* private mode: drafts last for the visit */ } }, [drafts, key])
@@ -49,15 +60,14 @@ export function useNoteQueue(params: AnyParams, clock?: { time(): number }) {
       const { comments: got, url } = unpackComments(location.href)
       if (url !== location.href) history.replaceState(null, '', url)
       if (!got.length) return
-      const snapshot = captureSnapshot({ params, clock })
-      setDrafts((d) => [...d, ...got.filter((c) => !d.some((x) => x.from === 'client' && x.target === c.t && x.text === c.s))
-        .map((c, i): Draft => ({ id: `client-${Date.now().toString(36)}-${i}`, text: c.s, target: c.t, x: c.x, y: c.y, from: 'client', snapshot }))])
-      shellToast(`${got.length} ${got.length === 1 ? 'comment' : 'comments'} from your client, added as drafts`)
+      const fresh = got.map((c, i): Draft => ({ id: `client-${Date.now().toString(36)}-${i}`, text: c.s, target: c.t, x: c.x, y: c.y, from: 'client', snapshot: snap(c.v) }))
+      setDrafts((d) => [...d, ...fresh.filter((c) => !d.some((x) => x.from === 'client' && x.target === c.target && x.text === c.text && x.snapshot.version?.name === c.snapshot.version?.name))])
+      shellToast(`${got.length} ${got.length === 1 ? 'comment' : 'comments'} from your client, added as ${got.length === 1 ? 'a draft' : 'drafts'}`)
     }
     take()
     window.addEventListener('hashchange', take)
     return () => window.removeEventListener('hashchange', take)
-  }, [params, clock])
+  }, [snap])
 
   /* where each drafted note's target lives in the code: looked up once, in the background */
   const tried = useRef(new Set<string>())
@@ -82,9 +92,9 @@ export function useNoteQueue(params: AnyParams, clock?: { time(): number }) {
 
   const add = useCallback((target: string, at: { x: number; y: number }, from?: 'client') => {
     const id = `draft-${Date.now().toString(36)}`
-    setDrafts((d) => [...d, { id, text: '', target, ...at, from, snapshot: captureSnapshot({ params, clock }) }])
+    setDrafts((d) => [...d, { id, text: '', target, ...at, from, snapshot: snap() }])
     return id
-  }, [params, clock])
+  }, [snap])
   const write = useCallback((id: string, text: string) => setDrafts((d) => d.map((x) => (x.id === id ? { ...x, text } : x))), [])
   const drop = useCallback((id: string) => setDrafts((d) => d.filter((x) => x.id !== id)), [])
   const close = useCallback((sentId: string, done: boolean) => { setNoteStatus(sentId, done ? 'done' : 'open').then(refreshNotes, () => shellToast('Couldn’t reach the notes server')) }, [])
@@ -109,7 +119,7 @@ export function useNoteQueue(params: AnyParams, clock?: { time(): number }) {
   /** the client's comments packed into a link for the designer. It opens the tool, not the client view */
   const mine = drafts.filter((d) => d.from === 'client' && d.text.trim())
   const clientLink = useCallback(() => {
-    return packComments(params.shareURL(), mine.map((d) => ({ t: d.target, x: d.x, y: d.y, s: d.text })))
+    return packComments(params.shareURL(), mine.map((d) => ({ t: d.target, x: d.x, y: d.y, s: d.text, v: d.snapshot.version?.name })))
   }, [mine, params])
 
   return { notes, drafts, add, write, drop, close, send, clientLink, clientCount: mine.length, ready: ready.length, online, agentBusy: sent.some((n) => noteTurn(n) === 'agent'), open: notes.filter((n) => n.status !== 'done').length }
@@ -120,6 +130,9 @@ export type NoteQueue = ReturnType<typeof useNoteQueue>
 export function AgentMark() {
   return <svg className="rk-i rk-spark" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2C12.6 8.2 15.8 11.4 22 12C15.8 12.6 12.6 15.8 12 22C11.4 15.8 8.2 12.6 2 12C8.2 11.4 11.4 8.2 12 2Z" /></svg>
 }
+
+/** how many values had been changed by hand: from the version it names, or from the defaults */
+const changes = (s: StudioSnapshot) => (s.version ? s.version.tuned?.length ?? 0 : Object.keys(s.changed).length)
 
 export function NotesPanel({ queue, labelFor, active, onOpen, editing, onEdit }: {
   queue: NoteQueue
@@ -148,9 +161,9 @@ export function NotesPanel({ queue, labelFor, active, onOpen, editing, onEdit }:
                     onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur() } if (e.key === 'Escape') { e.currentTarget.value = n.text; e.currentTarget.blur() } }} />
                 : <p onDoubleClick={() => n.status === 'draft' && onEdit(n.key)}>{n.text}</p>}
               <div className="rk-meta">
-                {n.target && <span>{labelFor(n.target)}</span>}
+                {n.target && <span>{[n.snapshot.version?.name, labelFor(n.target)].filter(Boolean).join(' · ')}</span>}
                 {n.snapshot.t !== undefined && <span className="rk-tag rk-mono">{(n.snapshot.t / 1000).toFixed(2)}s</span>}
-                {Object.keys(n.snapshot.changed).length > 0 && <span className="rk-tag rk-mono">{Object.keys(n.snapshot.changed).length} changed</span>}
+                {changes(n.snapshot) > 0 && <span className="rk-tag rk-mono">{changes(n.snapshot)} changed</span>}
                 {sourceLabel(n.source) && <span className="rk-tag rk-mono" title={n.source?.file ? `${n.source.file}${n.source.line != null ? `:${n.source.line}` : ''}` : undefined}>{sourceLabel(n.source)}</span>}
                 {n.status === 'sent' && <span>Sent</span>}
               </div>
@@ -171,24 +184,28 @@ export function NotesPanel({ queue, labelFor, active, onOpen, editing, onEdit }:
   )
 }
 
-/** Numbered pins over the canvas, one per note whose target is on screen. */
-export function Pins({ notes, active, onPick }: { notes: NoteView[]; active: string | null; onPick: (n: NoteView) => void }) {
+/** Numbered pins over the canvas, one per note whose target is on screen. On the board a note is pinned to its own
+    version's tile; elsewhere one about a version that isn't open (`apart`) is left out. */
+export function Pins({ notes, active, onPick, apart }: { notes: NoteView[]; active: string | null; onPick: (n: NoteView) => void; apart?: (version: string | undefined) => boolean }) {
   const root = useShellRoot()
   const [pos, setPos] = useState<Record<string, { x: number; y: number }>>({})
   const measure = useCallback(() => {
     const canvas = root?.querySelector<HTMLElement>('.rk-canvas')
     if (!canvas) return
-    const c = canvas.getBoundingClientRect()
+    const c = canvas.getBoundingClientRect(), board = canvas.querySelector('.rk-board')
     const next: Record<string, { x: number; y: number }> = {}
     for (const n of notes) {
       if (!n.target) continue
-      const el = canvas.querySelector<HTMLElement>(`[data-layer="${CSS.escape(n.target)}"]`)
-      if (!el || !el.offsetParent) continue
+      const on = n.snapshot.version?.name
+      if (!board && apart?.(on)) continue
+      const within = board ? (on && board.querySelector(`[data-version="${CSS.escape(on)}"]`)) || board.querySelector('.rk-tile[data-current]') : canvas
+      const el = within?.querySelector<HTMLElement>(`[data-layer="${CSS.escape(n.target)}"]`)
+      if (!el?.getClientRects().length) continue   // not drawn (offsetParent would also leave out every svg)
       const r = el.getBoundingClientRect()
       next[n.key] = { x: Math.round(r.right - c.left + 12), y: Math.round(r.top - c.top) }
     }
     setPos((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
-  }, [root, notes])
+  }, [root, notes, apart])
   useLayoutEffect(measure)
   useEffect(() => { window.addEventListener(LAYOUT_EVENT, measure); return () => window.removeEventListener(LAYOUT_EVENT, measure) }, [measure])
   return (
@@ -220,12 +237,14 @@ export function Presence({ agentBusy, children }: { agentBusy?: boolean; childre
 /**
  * Notes for a tool, in one hook: the queue, the pins, the box a client writes in, and the Notes panel.
  *
- *   const notes = useNotes(params, { clock, client, tool, onTool: setTool, showPins: mode === 'notes', labelFor, onGo })
+ *   const notes = useNotes(params, { picks, clock, client, tool, onTool: setTool, showPins: mode === 'notes', labelFor, onGo })
  *   modes: [… { id: 'notes', label: 'Notes', badge: notes.open, panel: notes.panel }]
  *   <Shell … presence={<Presence agentBusy={notes.agentBusy} />} clientAction={notes.clientAction} overlay={notes.overlay}
  *     onCanvasClick={(e, at) => { if (notes.click(e, at)) return; … }} />
  */
 export function useNotes(params: AnyParams, o: {
+  /** the tool's versions: a note then says which one it was written on, shows only there, and opening it goes there */
+  picks?: Picks
   clock?: { time(): number }
   /** the present view: a client's comments stay drafts and leave by link */
   client: boolean
@@ -241,11 +260,17 @@ export function useNotes(params: AnyParams, o: {
   /** what the share sheet calls the link a client sends */
   title?: string
 }) {
-  const queue = useNoteQueue(params, o.clock)
+  const queue = useNoteQueue(params, o.clock, o.picks)
   const [active, setActive] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [composer, setComposer] = useState<{ id: string; x: number; y: number; text?: string } | null>(null)
-  const open = (n: NoteView) => { setActive(n.key); o.onGo(n.target) }
+  const open = (n: NoteView) => {
+    const on = n.snapshot.version?.name
+    setActive(n.key)
+    if (on && o.picks?.elsewhere(on)) o.picks.open(on, { here: true })
+    o.picks?.setBoard(false)
+    o.onGo(n.target)
+  }
 
   /** a click on the canvas: with the comment tool on something with data-layer it starts a note. True if it did. */
   const click = (e: { target: EventTarget | null; clientX: number; clientY: number; currentTarget: Element }, at: { x: number; y: number }) => {
@@ -279,8 +304,8 @@ export function useNotes(params: AnyParams, o: {
     click,
     overlay: <>
       {o.client
-        ? <Pins notes={mine} active={composer?.id ?? null} onPick={reopen} />
-        : (o.tool === 'comment' || o.showPins) && <Pins notes={queue.notes.filter((n) => n.status !== 'done')} active={active} onPick={open} />}
+        ? <Pins notes={mine} active={composer?.id ?? null} onPick={reopen} apart={o.picks?.elsewhere} />
+        : (o.tool === 'comment' || o.showPins) && <Pins notes={queue.notes.filter((n) => n.status !== 'done')} active={active} onPick={open} apart={o.picks?.elsewhere} />}
       {composer && <Composer key={composer.id} at={composer} initial={composer.text} onDone={(text) => { if (text) queue.write(composer.id, text); else queue.drop(composer.id); setComposer(null) }} />}
     </>,
     panel: <NotesPanel queue={queue} labelFor={o.labelFor} active={active} onOpen={open} editing={editing} onEdit={setEditing} />,

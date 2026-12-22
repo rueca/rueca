@@ -55,6 +55,9 @@ export interface StudioSnapshot {
   /** set when the snapshot is a starred version, not the state someone was in: its name, and the keys a version
       holds. `changed` lists only those; the other values are just where the person happened to be */
   pick?: { name: string; keys: string[] }
+  /** the version it was written on (one of the tool's directions, or a starred one), and which of its values had been
+      changed by hand since. Not the format's or the schema's version */
+  version?: { name: string; tuned?: string[] }
 }
 
 /** Where a comment points. x, y are in artboard units (0–1 across it): 'artboard' is a point on it, 'canvas' a point
@@ -166,7 +169,7 @@ export function formatNotePrompt(note: Pick<NoteInput, 'kind' | 'text' | 'snapsh
     `- ${c.label} (\`${k}\`): ${JSON.stringify(c.value)} (default ${JSON.stringify(c.default)})${c.hint ? ` — ${c.hint}` : ''}`)
   const head = note.kind === 'values'
     ? `Apply these tuned values to ${s.tool}. Each is a param key in the schema:`
-    : `A note on ${s.tool}:\n\n${note.text ?? ''}\n\nValues when it was written:`
+    : `A note on ${s.tool}${s.version ? `, version “${s.version.name}”${s.version.tuned ? ` (changed by hand: ${s.version.tuned.join(', ')})` : ''}` : ''}:\n\n${note.text ?? ''}\n\nValues when it was written:`
   return `${head}\n\n${lines.join('\n') || '- (no changes from defaults)'}\n\nOpen this state: ${s.url}\n`
 }
 

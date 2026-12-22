@@ -5,7 +5,7 @@ import { Eye, Link, MessageCircle, MousePointer2, RotateCcw, Square, Workflow } 
 import {
   Controls, Crumb, FlowStage, IconButton, MotionDock, NavItem, NavSection, PanelHead, PickActions, PickBoard, PickList, Presence, Shell,
   clientLink, copyText, createClock, createParams, defineFlow, defineSchema, folder, layoutFlow, p, shellToast,
-  useClientMode, useFlowPlayer, useHistoryHotkeys, useHotkeys, useItemParams, useNotes, usePicks, useValues, type Arrive,
+  useClientMode, useFlowPlayer, useHistoryHotkeys, useHotkeys, useItemParams, useNotes, usePicks, useValues, type Arrive, type Tunings,
 } from '@/components/studio/shell'
 import { PIECES, SCREENS, Tuned, screenOf, type Overrides } from './flow'
 import { Screen } from './screens'
@@ -30,6 +30,7 @@ const schema = defineSchema({
   doc: folder('Document', {
     screen: p.select(SCREENS[0].id, SCREENS.map((s) => s.id)),
     over: p.data<Overrides>({}),
+    tuned: p.data<Tunings>({}), // what was changed on each direction in OPTIONS: the kit reads and writes it
   }),
 })
 const params = createParams(schema, { id: 'plant-care', version: 1 }) // id: the storage key and the name notes carry
@@ -38,7 +39,8 @@ const setScreen = (id: string) => params.replace({ screen: id }, { history: fals
 
 /* Versions (the left column, bottom): S stars the state on the canvas, B puts every version side by side.
    VERSION holds the keys someone would choose between: the look and each piece's own changes, not the current screen
-   or the motion. A pick also remembers its screen and, starred in Motion, the playhead: a click on it goes back there. When asked for directions to compare, list them in OPTIONS; each is the defaults with these over them:
+   or the motion. A pick also remembers its screen and, starred in Motion, the playhead: a click on it goes back there. When asked for directions to compare, list them in OPTIONS; each is the defaults with these over them,
+   and keeps what the person changes on it when they open another:
      { name: 'Calm', values: { accent: '#2d6bff', radius: 8 } } */
 type V = ReturnType<typeof params.values>
 const VERSION: (keyof V)[] = ['accent', 'radius', 'gap', 'dark', 'over']
@@ -95,7 +97,7 @@ export default function Tool() {
     pieces: (id) => (SCREENS.find((s) => s.id === id)?.pieces ?? []).map((x) => ({ id: x.id, label: x.name })),
   })
   const notes = useNotes(params, {
-    clock, client, tool, onTool: setTool, showPins: mode === 'notes', title: NAME,
+    picks, clock, client, tool, onTool: setTool, showPins: mode === 'notes', title: NAME,
     labelFor: (target) => `${screenOf(target)?.name ?? ''} · ${PIECES[target]?.name ?? target}`,
     onGo: (target) => { const s = target && screenOf(target); if (s) setScreen(s.id); setMap(false); setMode('notes') },
   })
