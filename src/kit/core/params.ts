@@ -81,8 +81,10 @@ export interface ParamStore<S extends Schema, V extends Values = SchemaValues<S>
   /** swap current values with the A/B slot (first call stores, later calls swap) */
   toggleCompare(): 'stored' | 'swapped'
   clearCompare(): void
-  toJSON(opts?: { changedOnly?: boolean; shareable?: boolean }): Partial<V>
-  shareURL(): string
+  /** `of`: as if these values were set, for a kept state that isn't the current one (a pick) */
+  toJSON(opts?: { changedOnly?: boolean; shareable?: boolean; of?: Partial<V> }): Partial<V>
+  /** the link that reopens the current state, or the state with `of` set over it */
+  shareURL(of?: Partial<V>): string
   isChanged(key: keyof V): boolean
 }
 
@@ -169,6 +171,7 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
 
   const flag = (k: string, f: 'persist' | 'share') => { const d = defs[k] as any; return !d || d[f] !== false }
   const pick = (v: Values, f: 'persist' | 'share') => Object.fromEntries(Object.entries(v).filter(([k]) => flag(k, f)))
+  const ownerOf = (k: string) => (defs[k] as { own?: { key: string } } | undefined)?.own?.key ?? k
   const labelOf = (k: string) => { const d = defs[k] as any; return d?.label ?? humanize(k) }
 
   const dev = typeof import.meta !== 'undefined' && (import.meta as any).env?.DEV
@@ -332,7 +335,11 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
     emit(s.values, { label: l, kind: 'edit' })
   }
 
-  const jump = (values: V, meta: CommitMeta) => {
+  /** where someone is looking (a page's size) isn't part of what is undone or reset: those keys stay as they are */
+  const looking = Object.keys(defs).filter((k) => defs[k].type === 'page')
+  const jump = (to: V, meta: CommitMeta) => {
+    const now = store.getState().values as Values
+    const values = looking.length ? { ...to, ...Object.fromEntries(looking.map((k) => [k, now[k]])) } : to
     store.setState({ values, committed: values })
     save(values)
     emit(values, meta)
@@ -340,7 +347,7 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
 
   const apply = (pr: Preset<V>) => {
     const s = store.getState()
-    const base = pr.mode === 'replace' ? defaults : s.values
+    const base = pr.mode === 'replace' ? { ...defaults, ...Object.fromEntries(looking.map((k) => [k, (s.values as Values)[k]])) } : s.values
     store.setState({ values: { ...base, ...structuredClone(pr.values) } as V })
     commit(`Preset: ${pr.name}`)
   }
@@ -378,7 +385,7 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
     reset: (keys?: (keyof V)[]) => {
       const s = store.getState()
       const next = { ...s.values }
-      for (const k of keys ?? (Object.keys(defaults) as (keyof V)[])) (next as Values)[k as string] = structuredClone((defaults as Values)[k as string])
+      for (const k of keys ?? (Object.keys(defaults).filter((x) => !looking.includes(x)) as (keyof V)[])) (next as Values)[k as string] = structuredClone((defaults as Values)[k as string])
       store.setState({ values: next })
       commit(keys?.length === 1 ? `Reset ${labelOf(keys[0] as string)}` : 'Reset')
     },
@@ -410,7 +417,9 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
     onCommit: (fn: (v: V, meta: CommitMeta) => void) => { commitListeners.add(fn); return () => { commitListeners.delete(fn) } },
     savePreset: (name: string, o: { keys?: (keyof V)[] } = {}) => {
       const s = store.getState()
-      const keys = (o.keys ?? opts.presetKeys ?? (Object.keys(s.values).filter((k) => flag(k, 'share') && isValueDef(defs[k]) && defs[k].type !== 'data') as (keyof V)[])) as string[]
+      const named = (o.keys ?? opts.presetKeys) as string[] | undefined
+      // a size's own value goes with the control it belongs to
+      const keys = (named ? Object.keys(defs).filter((k) => named.includes(ownerOf(k))) : (Object.keys(s.values).filter((k) => flag(k, 'share') && isValueDef(defs[k]) && defs[k].type !== 'data' && defs[k].type !== 'page'))) as string[]
       const values = Object.fromEntries(keys.map((k) => [k, structuredClone((s.values as Values)[k])])) as Partial<V>
       // a built-in's name would make the user's copy unreachable — presets apply by name (break-it V12)
       let final = name.trim() || 'Preset'
@@ -448,8 +457,8 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
       return 'swapped' as const
     },
     clearCompare: () => store.setState({ compare: null }),
-    toJSON: (o: { changedOnly?: boolean; shareable?: boolean } = {}) => {
-      const v = store.getState().values as Values
+    toJSON: (o: { changedOnly?: boolean; shareable?: boolean; of?: Partial<V> } = {}) => {
+      const v = (o.of ? { ...store.getState().values, ...sanitize(o.of, 'toJSON') } : store.getState().values) as Values
       const out: Values = {}
       for (const k of Object.keys(v)) {
         if (o.shareable && !flag(k, 'share')) continue
@@ -458,8 +467,8 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
       }
       return out as Partial<V>
     },
-    shareURL: () => {
-      const changed = api.toJSON({ changedOnly: true, shareable: true })
+    shareURL: (of?: Partial<V>) => {
+      const changed = api.toJSON({ changedOnly: true, shareable: true, of })
       // Drop the old p= but keep the hash and its other flags: `#p=X&client` → `#client` (not `/&client`, which
       // a static host serves as a 404 path — install test i1).
       const base = location.href.replace(/([#&])p=[^&]*/, (_m, c) => (c === '#' ? '#' : '')).replace('#&', '#')

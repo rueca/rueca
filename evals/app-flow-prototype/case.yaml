@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: app-flow-prototype
+context:
+  scaffold_script: fixture.sh

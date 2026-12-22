@@ -15,6 +15,8 @@
 --------------------------------------------------------------------------- */
 
 import type React from 'react'
+import { asMotion, type Motion } from './motion'
+import { SIZE_IDS, sizedKey, type SizeId } from './sizes'
 
 export type Values = Record<string, unknown>
 
@@ -39,9 +41,18 @@ interface Base<V> {
   share?: boolean
 }
 
+/** A control that can differ by the size a web page is seen at (`p.page()` in the same tool). */
+export interface Sized<V> {
+  /** Its own value per size: `sizes: { phone: 55 }`. `true` where each starts out following the main value. Seen at
+      that size, the row says "Phone" and changes only the phone. */
+  sizes?: true | Partial<Record<SizeId, V>>
+  /** set by the kit on the entry that holds one size's value */
+  own?: { key: string; size: SizeId }
+}
+
 export type Option<T extends string = string> = T | { value: T; label?: string; icon?: React.ComponentType<{ size?: number; strokeWidth?: number }>; hint?: string; swatch?: string }
 
-export interface NumberDef extends Base<number> {
+export interface NumberDef extends Base<number>, Sized<number> {
   type: 'number'
   min?: number
   max?: number
@@ -73,13 +84,24 @@ export interface SizeDef extends Base<{ w: number; h: number }> { type: 'size'; 
 export interface ColorDef extends Base<string> { type: 'color'; alpha?: boolean }
 export interface PaletteDef extends Base<string[]> { type: 'palette'; max?: number }
 export interface GradientDef extends Base<{ angle: number; stops: { pos: number; color: string }[] }> { type: 'gradient' }
-export interface SelectDef<T extends string = string> extends Base<T> { type: 'select'; options: Option<T>[]; display?: 'segmented' | 'dropdown' | 'tiles' | 'swatches' }
+export interface SelectDef<T extends string = string> extends Base<T>, Sized<T> { type: 'select'; options: Option<T>[]; display?: 'segmented' | 'dropdown' | 'tiles' | 'swatches' }
 export interface MultiDef<T extends string = string> extends Base<T[]> { type: 'multi'; options: Option<T>[]; min?: number; display?: 'tiles' | 'chips' }
-export interface BoolDef extends Base<boolean> { type: 'boolean'; display?: 'switch' | 'checkbox' }
+export interface BoolDef extends Base<boolean>, Sized<boolean> { type: 'boolean'; display?: 'switch' | 'checkbox' }
 export interface TextDef extends Base<string> { type: 'text'; multiline?: boolean; placeholder?: string; maxLength?: number; mono?: boolean }
 export interface SeedDef extends Base<number> { type: 'seed' }
 export interface CurveDef extends Base<[number, number, number, number]> { type: 'curve'; presets?: Record<string, [number, number, number, number]> }
 export interface SpringDef extends Base<{ stiffness: number; damping: number; mass: number }> { type: 'spring' }
+/** how something moves: a curve, a spring by feel, or a spring by its physics (core/motion). `presets`: the named
+    starting points offered above the graph; `{}` for none */
+export interface MotionDef extends Base<Motion> { type: 'motion'; presets?: Record<string, Motion> }
+/** The width a web page is shown at, in px. It says where someone is looking, not what the design is: links carry it,
+    undo, reset, presets and versions leave it alone, and it is never drawn as a row (the shell's size menu sets it). */
+export interface PageDef extends Base<number> {
+  type: 'page'
+  /** the widest a phone's layout goes, and a tablet's: the same widths as the page's own breakpoints (default 640 and 1000) */
+  phone?: number
+  tablet?: number
+}
 export interface ImageDef extends Base<string | null> { type: 'image'; accept?: string }
 /** Opaque document value — never rendered as a row, but undoable, persisted and shared
    (`share: false` keeps a large one out of links).
@@ -95,7 +117,7 @@ export interface MonitorDef { type: 'monitor'; label?: string; get: () => number
 
 export type ValueDef =
   | NumberDef | RangeDef | AngleDef | Vec2Def | Vec3Def | SizeDef | ColorDef | PaletteDef | GradientDef
-  | SelectDef | MultiDef | BoolDef | TextDef | SeedDef | CurveDef | SpringDef | ImageDef | DataDef<any>
+  | SelectDef | MultiDef | BoolDef | TextDef | SeedDef | CurveDef | SpringDef | MotionDef | PageDef | ImageDef | DataDef<any>
 export type ParamDef = ValueDef | ActionDef | MonitorDef
 
 export interface FolderOptions {
@@ -144,6 +166,11 @@ export const p = {
   seed: (value = 1, o: Opt<SeedDef> = {}): SeedDef => ({ type: 'seed', value, ...o }),
   curve: (value: [number, number, number, number], o: Opt<CurveDef> = {}): CurveDef => ({ type: 'curve', value, ...o }),
   spring: (value: SpringDef['value'], o: Opt<SpringDef> = {}): SpringDef => ({ type: 'spring', value, ...o }),
+  /** how something moves, tuned on a graph: `p.motion({ duration: 480, bounce: 0.35 })`. Play it with `timing(v.key)` */
+  motion: (value: Motion, o: Opt<MotionDef> = {}): MotionDef => ({ type: 'motion', value, ...o }),
+  /** the width a web page is shown at: `width: p.page()` for a laptop, `p.page(390)` to start on a phone. See usePage.
+      `{ phone, tablet }`: the page's own breakpoints, when they aren't 640 and 1000 */
+  page: (value = 1280, o: Opt<PageDef> = {}): PageDef => ({ type: 'page', value, ...o }),
   /** images are kept out of localStorage and share links by default (quota, privacy) */
   image: (value: string | null = null, o: Opt<ImageDef> = {}): ImageDef => ({ type: 'image', value, persist: false, share: false, ...o }),
   /** hidden document value: `p.data<Layer[]>([])` — typed, undoable, persisted, not rendered */
@@ -161,6 +188,8 @@ export const folder = <P extends Record<string, ParamDef>>(
 /* --- typing: flatten folders into one values object --- */
 type UnionToIntersection<U> = (U extends any ? (x: U) => void : never) extends (x: infer I) => void ? I : never
 type ValuesOfParams<P> = { [K in keyof P as P[K] extends ValueDef ? K : never]: P[K] extends { value: infer V } ? V : never }
+  // a size's own value (`size@phone`), or null where it follows the main one
+  & { [K in keyof P & string as P[K] extends NumberDef | SelectDef<any> | BoolDef ? `${K}@${SizeId}` : never]?: (P[K] extends { value: infer V } ? V : never) | null }
 export type SchemaValues<S extends Schema> = UnionToIntersection<{ [F in keyof S]: ValuesOfParams<S[F]['params']> }[keyof S]> & {}
 
 export type Schema = Record<string, Folder>
@@ -201,7 +230,7 @@ export function layoutFolder(
   f: Folder, values: Values, defaults: Values,
   o: { keys?: string[]; published?: boolean; moreOpen?: boolean } = {},
 ): FolderLayout {
-  const entries = Object.entries(f.params).filter(([k, d]) => d.type !== 'data' && (!o.keys || o.keys.includes(k)) && (!o.published || ('publish' in d && d.publish)))
+  const entries = Object.entries(f.params).filter(([k, d]) => d.type !== 'data' && d.type !== 'page' && (!o.keys || o.keys.includes(k)) && (!o.published || ('publish' in d && d.publish)))
   const changedKey = (k: string) => !equal(values[k], defaults[k])
   const active = ([, d]: [string, ParamDef]) => !d.when || d.when(values)
   const toggleDef = f.toggle ? f.params[f.toggle] : undefined
@@ -227,17 +256,28 @@ export function layoutFolder(
   }
 }
 
+/** A folder's params with the entries that hold each size's own value. */
+function withSizes(params: Record<string, ParamDef>): [string, ParamDef][] {
+  return Object.entries(params).flatMap(([k, d]): [string, ParamDef][] => {
+    const sizes = (d as Sized<unknown>).sizes
+    if (!sizes) return [[k, d]]
+    const label = ('label' in d && d.label) || humanize(k)
+    return [[k, d], ...SIZE_IDS.map((size): [string, ParamDef] =>
+      [sizedKey(k, size), { ...d, sizes: undefined, own: { key: k, size }, label: `${label} on the ${size}`, value: (sizes === true ? null : sizes[size]) ?? null } as unknown as ParamDef])]
+  })
+}
+
 export function defaultsOf<S extends Schema>(schema: S): SchemaValues<S> {
   const out: Values = {}
   for (const f of Object.values(schema))
-    for (const [k, d] of Object.entries(f.params)) if (isValueDef(d)) out[k] = structuredClone(d.value)
+    for (const [k, d] of withSizes(f.params)) if (isValueDef(d)) out[k] = structuredClone(d.value)
   return out as SchemaValues<S>
 }
 
 export function defIndex(schema: Schema): Record<string, ParamDef> {
   // no prototype: a saved or linked key like "constructor" or "toString" must not find Object's (break-it B5-05)
   const out: Record<string, ParamDef> = Object.create(null)
-  for (const f of Object.values(schema)) Object.assign(out, f.params)
+  for (const f of Object.values(schema)) for (const [k, d] of withSizes(f.params)) out[k] = d
   return out
 }
 
@@ -292,6 +332,7 @@ const optValues = (o: Option[]) => o.map((x) => (typeof x === 'string' ? x : x.v
 export function coerce(def: ParamDef, value: unknown): { ok: true; value: unknown } | { ok: false; reason: string } {
   const bad = (reason: string) => ({ ok: false as const, reason })
   if (!isValueDef(def)) return bad('not a value param')
+  if (value === null && (def as Sized<unknown>).own) return { ok: true, value }   // no value of its own at that size
   switch (def.type) {
     case 'number': case 'angle': case 'seed': {
       let n = num(value)
@@ -312,6 +353,8 @@ export function coerce(def: ParamDef, value: unknown): { ok: true; value: unknow
     case 'vec3': { const o = obj(value, ['x', 'y', 'z']); return o ? { ok: true, value: within(o, def) } : bad('expected { x, y, z }') }
     case 'size': { const o = obj(value, ['w', 'h']); return o && o.w > 0 && o.h > 0 ? { ok: true, value: within(o, def) } : bad('expected { w, h } > 0') }
     case 'spring': { const o = obj(value, ['stiffness', 'damping', 'mass']); return o ? { ok: true, value: o } : bad('expected { stiffness, damping, mass }') }
+    case 'motion': { const m = asMotion(value); return m ? { ok: true, value: m } : bad('expected { duration, curve }, { duration, bounce } or { stiffness, damping, mass }') }
+    case 'page': { const n = num(value); return n === undefined ? bad('expected a width in px') : { ok: true, value: Math.round(Math.min(2560, Math.max(280, n))) } }
     case 'color': return typeof value === 'string' && HEX.test(value.trim()) ? { ok: true, value: value.trim() } : bad('expected a hex colour')
     case 'palette': return Array.isArray(value) && value.length > 0 && value.every((c) => typeof c === 'string' && HEX.test(c)) ? { ok: true, value: def.max ? value.slice(0, def.max) : value } : bad('expected hex colours')
     case 'gradient': {

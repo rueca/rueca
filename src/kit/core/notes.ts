@@ -51,13 +51,24 @@ export interface StudioSnapshot {
   t?: number
   /** a doc store's state, when given and under ~50 KB (share links don't carry docs) */
   doc?: { id: string; value: unknown } | { id: string; omitted: 'too large' }
-  view: { width: number; height: number; theme: 'light' | 'dark' }
+  /** what they were looking at. `page`: a web page at a named size ("Phone"), so width and height are the page's
+      own, not the tool's window */
+  view: { width: number; height: number; theme: 'light' | 'dark'; page?: string }
+  /** set when the snapshot is a starred version, not the state someone was in: its name, and the keys a version
+      holds. `changed` lists only those; the other values are just where the person happened to be */
+  pick?: { name: string; keys: string[] }
+  /** the version it was written on (one of the tool's directions, or a starred one), and which of its values had been
+      changed by hand since. Not the format's or the schema's version */
+  version?: { name: string; tuned?: string[] }
 }
 
 /** Where a comment points. x, y are in artboard units (0–1 across it): 'artboard' is a point on it, 'canvas' a point
     on the stage around it (so outside 0–1, e.g. x: -0.2 is a fifth of its width to its left), 'param' a knob. */
+/** Where the thing under a pin lives in the code, when the tool could tell (a React dev build). Every field is optional. */
+export interface NoteSource { component?: string; file?: string; line?: number; column?: number; selector?: string }
+
 export type NoteAnchor =
-  | { on: 'artboard'; x: number; y: number; target?: string }
+  | { on: 'artboard'; x: number; y: number; target?: string; source?: NoteSource }
   | { on: 'canvas'; x: number; y: number }
   | { on: 'param'; key: string }
 
@@ -96,6 +107,9 @@ export interface NoteInput {
 
 export interface CaptureSources {
   params: AnyParams
+  /** a kept state to describe instead of the current one (a pick): these values over the current ones. Its
+      snapshot carries no history steps and no playhead, since nobody walked there just now */
+  values?: Record<string, unknown>
   /** a joined createHistory, a doc store or the params store: where the step labels come from (default: params) */
   history?: HistoryLike
   clock?: { time(): number }
@@ -119,7 +133,8 @@ export function captureSnapshot(src: CaptureSources): StudioSnapshot {
   const { params } = src
   const defaults = params.getState().defaults as Record<string, unknown>
   const changed: Record<string, SnapshotChange> = {}
-  for (const [k, value] of Object.entries(params.toJSON({ changedOnly: true, shareable: true }))) {
+  const of = src.values
+  for (const [k, value] of Object.entries(params.toJSON({ changedOnly: true, shareable: true, of }))) {
     const d = params.defs[k] as { label?: string; hint?: string } | undefined
     changed[k] = { value, default: defaults[k], label: d?.label ?? humanize(k), ...(d?.hint ? { hint: d.hint } : {}) }
   }
@@ -129,16 +144,17 @@ export function captureSnapshot(src: CaptureSources): StudioSnapshot {
     // the cap is in bytes, as stored (UTF-8), not in UTF-16 characters
     doc = new TextEncoder().encode(JSON.stringify(value)).length > DOC_CAP ? { id: src.doc.id, omitted: 'too large' } : { id: src.doc.id, value }
   }
-  const t = src.clock?.time()
+  const t = of ? undefined : src.clock?.time()
   return {
     $v: 1,
     tool: params.id,
     schema: params.version,
     at: new Date().toISOString(),
-    url: params.shareURL(),
+    url: params.shareURL(of),
     changed,
-    values: params.toJSON({ shareable: true }) as Record<string, unknown>,
-    steps: stepsOf(src.history ?? params),
+    // a size with no value of its own has nothing to say
+    values: Object.fromEntries(Object.entries(params.toJSON({ shareable: true, of }) as Record<string, unknown>).filter(([k, v]) => v !== null || defaults[k] !== null || !(params.defs[k] as { own?: unknown } | undefined)?.own)),
+    steps: of ? [] : stepsOf(src.history ?? params),
     ...(t !== undefined && Number.isFinite(t) ? { t: Math.round(t) } : {}),
     ...(doc ? { doc } : {}),
     view: {
@@ -156,7 +172,7 @@ export function formatNotePrompt(note: Pick<NoteInput, 'kind' | 'text' | 'snapsh
     `- ${c.label} (\`${k}\`): ${JSON.stringify(c.value)} (default ${JSON.stringify(c.default)})${c.hint ? ` — ${c.hint}` : ''}`)
   const head = note.kind === 'values'
     ? `Apply these tuned values to ${s.tool}. Each is a param key in the schema:`
-    : `A note on ${s.tool}:\n\n${note.text ?? ''}\n\nValues when it was written:`
+    : `A note on ${s.tool}${s.version ? `, version “${s.version.name}”${s.version.tuned ? ` (changed by hand: ${s.version.tuned.join(', ')})` : ''}` : ''}${s.view.page ? `, seen at ${s.view.page.toLowerCase()} size (${s.view.width} × ${s.view.height})` : ''}:\n\n${note.text ?? ''}\n\nValues when it was written:`
   return `${head}\n\n${lines.join('\n') || '- (no changes from defaults)'}\n\nOpen this state: ${s.url}\n`
 }
 
@@ -229,6 +245,15 @@ export const CANVAS_REACH = 50
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 
+/** A source as stored: only the known fields, only sane values. */
+export function cleanSource(v: unknown): NoteSource | undefined {
+  if (!isObj(v)) return undefined
+  const out: NoteSource = {}
+  for (const k of ['component', 'file', 'selector'] as const) if (typeof v[k] === 'string' && v[k] && (v[k] as string).length <= 400) out[k] = v[k] as string
+  for (const k of ['line', 'column'] as const) if (Number.isInteger(v[k]) && (v[k] as number) >= 0) out[k] = v[k] as number
+  return Object.keys(out).length ? out : undefined
+}
+
 const asText = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : JSON.stringify(v))
 
 /** A reply as an agent may have written it: an object with some name for its text and its author, or a bare string. */
@@ -259,7 +284,7 @@ export function normalizeNote(n: unknown): StudioNote | null {
   if (n.status === 'resolved' && !replies.some((m) => m.from === 'agent')) replies.push({ from: 'agent', text: '', at: '' })
   const a = n.anchor
   const anchor = isObj(a) && a.on === 'param' && typeof a.key === 'string' ? { on: 'param' as const, key: a.key }
-    : isObj(a) && a.on === 'artboard' && typeof a.x === 'number' && typeof a.y === 'number' ? { on: 'artboard' as const, x: Math.min(1, Math.max(0, a.x)), y: Math.min(1, Math.max(0, a.y)), ...(typeof a.target === 'string' ? { target: a.target } : {}) }
+    : isObj(a) && a.on === 'artboard' && typeof a.x === 'number' && typeof a.y === 'number' ? { on: 'artboard' as const, x: Math.min(1, Math.max(0, a.x)), y: Math.min(1, Math.max(0, a.y)), ...(typeof a.target === 'string' ? { target: a.target } : {}), ...(cleanSource(a.source) ? { source: cleanSource(a.source) } : {}) }
     : isObj(a) && a.on === 'canvas' && Number.isFinite(a.x) && Number.isFinite(a.y) ? { on: 'canvas' as const, x: Math.min(CANVAS_REACH, Math.max(-CANVAS_REACH, a.x as number)), y: Math.min(CANVAS_REACH, Math.max(-CANVAS_REACH, a.y as number)) }
     : undefined
   const { resolution: _legacy, ...rest } = n
