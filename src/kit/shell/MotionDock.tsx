@@ -1,11 +1,11 @@
 /* MotionDock: the timeline. It docks under the canvas and only while a motion mode is on.
    Lanes are given, never kept by hand: pass the same numbers that drive the animation. */
-import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { Pause, Play, Repeat, SkipBack } from 'lucide-react'
 import { useClock, type Clock } from '../core/clock'
 import { useHotkeys } from '../core/hotkeys'
 
-export interface Lane { id: string; label: string; start: number; end: number }
+export interface Lane { id: string; label: string; start: number; end: number; /** a spring: from here it seems done and is only settling, drawn lighter */ settles?: number }
 
 /** The gap between ruler ticks, in ms: round numbers, and never more than about ten ticks however long the motion
     (200 ms for a half-second transition, 1 s for an 8 s loop). */
@@ -53,7 +53,7 @@ export function MotionDock({ clock, lanes, total, caption }: { clock: Clock; lan
         <div className="rk-names">{lanes.map((l) => <div key={l.id}>{l.label}</div>)}</div>
         <div className="rk-track" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); scrub(e) }} onPointerMove={(e) => { if (e.buttons) scrub(e) }}>
           <div className="rk-ruler rk-mono">{ticks.map((t) => <span key={t} style={{ left: `${(t / span) * 100}%` }}>{tickLabel(t, step)}</span>)}</div>
-          {lanes.map((l) => <div className="rk-lane" key={l.id}><i className="rk-clip" style={{ left: `${(l.start / span) * 100}%`, width: `${((l.end - l.start) / span) * 100}%` }} /></div>)}
+          {lanes.map((l) => <div className="rk-lane" key={l.id}><i className="rk-clip" style={{ left: `${(l.start / span) * 100}%`, width: `${((l.end - l.start) / span) * 100}%`, '--rk-done': l.settles === undefined ? undefined : `${((l.settles - l.start) / (l.end - l.start)) * 100}%` } as CSSProperties} /></div>)}
           <i className="rk-head" ref={head} />
         </div>
       </div>

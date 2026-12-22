@@ -54,7 +54,8 @@ the person's words.
 
 `<Controls params folders also reset />` draws schema folders as sections. `reset={false}` leaves the reset off the
 sections, for a store whose defaults mean nothing to the person (one item of a list). `also={(key, value) => ({ other: … })}` sets
-a second value with the first (a preset that also moves a duration).
+a second value with the first (a preset that also moves a duration). In a Motion panel pass `clock`: every change then
+plays the motion, and a dot rides its graph.
 
 When a row isn't a schema line (it edits one entry of a map, like "how this screen arrives"), use the row
 components directly inside a `<Section title changed onReset>`:
@@ -67,12 +68,13 @@ components directly inside a `<Section title changed onReset>`:
 | `SwatchRow` | choices that are colours |
 | `TilesRow` | choices worth a picture and a line each (motion feels): give options an `icon` and a `hint` |
 | `ToggleRow`, `TextRow`, `ColorRow` | a switch, a field, a free colour |
+| `MotionRow` | how something moves: `value`, `onChange(motion, final)`, `clock`. `MotionGraph` is its picture alone |
 
 Each takes `label`, `hint`, `changed`, `value`, `onChange`; rows you drag also take `onCommit` (call the store's
 `commit` there, so a drag is one undo step).
 
-Other schema kinds (`p.spring`, `p.curve`, `p.gradient` …) have no row in this kit yet. Offer named choices with
-`p.select` instead: "Snappy / Smooth / Gentle" is easier to judge than three numbers.
+Other schema kinds (`p.gradient`, `p.vec2` …) have no row in this kit yet: offer named choices with `p.select`. For
+motion use `p.motion`, not `p.spring` or `p.curve`, which have no row here either.
 
 ## Rows for the selected piece
 
@@ -185,6 +187,11 @@ const player = useFlowPlayer({ flow, places, stage, screen, onScreen, clock, pre
 - `arrive(to)` returns `{ kind, dur, stagger, dist, ease }` for a screen. `kind` is `'rise'` (its pieces arrive
   one after another), `'push'` (screens slide, and slide back on the way back), `'fade'` or `'none'`. Return
   different values per screen to give each its own (the checkout example keeps a map of screen → kind).
+- Get `dur` and `ease` from a `p.motion` line, never by hand:
+  `arrive: (to) => ({ kind, stagger: v.stagger, dist: 16, ...timing(v.feel) })`. A spring runs longer than its
+  `duration`, because it still settles; `timing` gives the whole length, and the timeline draws the settling lighter.
+- A spring goes past the end before it lands. With `'push'` the sliding screen then uncovers what is behind it, so put
+  the background on the frame, not on the `data-flow-body` element.
 - `pieces(screen)` lists a screen's `data-layer` ids in the order they should rise.
 - `preview` holds the current screen's arrival on `clock` so the Motion tab can scrub it. Give
   `player.lanes` and `player.total` to `<MotionDock>`: the timeline is drawn from the same numbers that animate.
@@ -196,8 +203,18 @@ map toggle and `clientNav`.
 
 ## Motion that isn't a screen change
 
-A component that animates itself (a button press, a menu opening, a loading state): put its timings in the schema
-and pass them as props or CSS variables. To let the person replay it, add a `key` that changes
+A component that animates itself (a button press, a menu opening, a loading state): give it a `p.motion` line and hand
+the artifact plain CSS:
+
+```tsx
+const t = timing(v.press)
+<div className="app" style={{ '--press': `${t.dur}ms ${t.ease}` }}>   // styles: transition: transform var(--press)
+```
+
+For anything drawn by hand, `motionAt(v.press, ms)` is where it is: 0 to 1, and past 1 on a bounce. `presets: { Tap: { duration: 160, bounce: 0.3 } }` replaces the four starting points
+with your own; `{}` leaves them out.
+
+To let the person replay it, add a `key` that changes
 (`<Menu key={replay} />`) and a "Replay" command plus a hotkey (`R`). Add a Motion tab timeline only when you can
 drive the animation from `clock` (the Web Animations API with `pause()` and `currentTime`, as `screenTransition`
 does); a timeline that doesn't scrub the real thing is worse than none.
@@ -206,6 +223,7 @@ does); a timeline that doesn't scrub the real thing is worse than none.
 
 Say so in the handoff instead of improvising:
 
+- Dragging or stretching the timeline's bars. They show the motion; the panel changes it.
 - Resizing or turning a piece by hand, and snapping to a grid or to other pieces. Give it size and turn rows.
 - Pan and zoom on the canvas. The artifact is fitted to the space; a very large flow map gets small.
 - Wrapping a page that isn't built from React components in the project (another framework, a live site).

@@ -87,6 +87,7 @@ what it does in plain words. The kit picks the control from the line:
 | `p.select(v, options)` | Up to three options: segments. More: a menu. An option is a string or `{ value, label?, hint?, swatch? }`; give every option a `swatch` and they become colour dots, named by `label` |
 | `p.boolean(false)` | A switch |
 | `p.text('…')` | A field |
+| `p.motion({ duration: 360, curve: [0.4, 0, 0.2, 1] })` or `p.motion({ duration: 480, bounce: 0.45 })` | How something moves: four starting points, a graph with handles to drag, and the same move as a curve, a spring or its physics. Play it with `timing(v.key)`. It belongs in Motion, one to a panel |
 | `when: (v) => …` on a line | The row exists only while that is true |
 
 Keep it small. A panel shows **at most eight rows** at rest, in at most three sections. Offer what the person will

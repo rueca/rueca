@@ -80,7 +80,7 @@ export const goesBack = (at: FlowPlaces, from: string, to: string) => (at[to]?.c
 
 /** rise: the new screen's pieces arrive one after another · push: the screens slide · fade: they cross-fade */
 export type Arrive = 'rise' | 'push' | 'fade' | 'none'
-export interface TransitionSpec { kind: Arrive; dur: number; stagger: number; dist: number; ease: string; back?: boolean }
+export interface TransitionSpec { kind: Arrive; dur: number; stagger: number; dist: number; ease: string; back?: boolean; /** a spring: the ms at which it seems done (all three come from `timing()`) */ settles?: number }
 
 /** How long a transition runs, in ms, for a screen with this many pieces. */
 export const transitionLength = (t: TransitionSpec, pieces: number) =>
@@ -89,8 +89,9 @@ export const transitionLength = (t: TransitionSpec, pieces: number) =>
 /** The lanes a timeline should draw for it: the same numbers, so the picture can't drift from the motion. */
 export function transitionLanes(t: TransitionSpec, pieces: { id: string; label: string }[], from?: string, to?: string) {
   if (t.kind === 'none') return []
-  if (t.kind === 'rise') return pieces.map((p, i) => ({ id: p.id, label: p.label, start: i * t.stagger, end: i * t.stagger + t.dur }))
-  return [...(from ? [{ id: 'from', label: `${from} leaves`, start: 0, end: t.dur }] : []), { id: 'to', label: `${to ?? 'Screen'} arrives`, start: 0, end: t.dur }]
+  const soft = (start: number) => (t.settles === undefined ? {} : { settles: start + t.settles })
+  if (t.kind === 'rise') return pieces.map((p, i) => ({ id: p.id, label: p.label, start: i * t.stagger, end: i * t.stagger + t.dur, ...soft(i * t.stagger) }))
+  return [...(from ? [{ id: 'from', label: `${from} leaves`, start: 0, end: t.dur, ...soft(0) }] : []), { id: 'to', label: `${to ?? 'Screen'} arrives`, start: 0, end: t.dur, ...soft(0) }]
 }
 
 /**

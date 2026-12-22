@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { Eye, Link, MessageCircle, MousePointer2, RotateCcw, Square, Workflow } from 'lucide-react'
 import {
   Controls, Crumb, FlowStage, IconButton, MotionDock, NavItem, NavSection, PanelHead, PickActions, PickBoard, PickList, Presence, Shell,
-  clientLink, copyText, createClock, createParams, defineFlow, defineSchema, folder, layoutFlow, p, shellToast,
+  clientLink, copyText, createClock, createParams, defineFlow, defineSchema, folder, layoutFlow, p, shellToast, timing,
   useClientMode, useFlowPlayer, useHistoryHotkeys, useHotkeys, useItemParams, useNotes, usePicks, useValues, type Arrive, type Tunings,
 } from '@/components/studio/shell'
 import { PIECES, SCREENS, Tuned, screenOf, type Overrides } from './flow'
@@ -23,7 +23,7 @@ const schema = defineSchema({
   // Motion tab: how a screen arrives when a link is followed
   motion: folder('Screens arrive', {
     arrive: p.select('rise', ['rise', 'push', 'fade', 'none'], { display: 'segmented', hint: 'Rise: pieces arrive one after another. Push: the screens slide. Fade: a cross-fade. None: a cut.' }),
-    dur: p.number(360, { min: 100, max: 1200, step: 10, unit: 'ms', label: 'Duration', hint: 'How long each piece, or the whole screen, takes.' }),
+    feel: p.motion({ duration: 360, curve: [0.4, 0, 0.2, 1] }, { hint: 'How each piece, or the whole screen, moves.', when: (v) => v.arrive !== 'none' }),
     stagger: p.number(60, { min: 0, max: 200, step: 5, unit: 'ms', hint: 'Rise only: the delay between one piece and the next.', when: (v) => v.arrive === 'rise' }),
   }),
   // state that belongs in the link and in notes but is never drawn as rows
@@ -93,7 +93,7 @@ export default function Tool() {
   const places = useMemo(() => layoutFlow(flow), [flow])
   const player = useFlowPlayer({
     flow, places, stage, screen: screen.id, onScreen: setScreen, clock, preview: mode === 'motion' && !client,
-    arrive: () => ({ kind: v.arrive as Arrive, dur: v.dur, stagger: v.stagger, dist: 16, ease: 'cubic-bezier(.4,0,.2,1)' }),
+    arrive: () => ({ kind: v.arrive as Arrive, stagger: v.stagger, dist: 16, ...timing(v.feel) }),
     pieces: (id) => (SCREENS.find((s) => s.id === id)?.pieces ?? []).map((x) => ({ id: x.id, label: x.name })),
   })
   const notes = useNotes(params, {
@@ -121,7 +121,7 @@ export default function Tool() {
           ? <><PanelHead><Crumb onClick={() => setSel(null)}>{screen.name}</Crumb><Crumb>/</Crumb><span>{PIECES[selected].name}</span></PanelHead><Controls params={item} /></>
           : <><PanelHead><span>{screen.name}</span><Crumb>screen</Crumb></PanelHead><Controls params={params} folders={['look']} /></> },
         { id: 'motion', label: 'Motion',
-          panel: <><PanelHead><span>{screen.name}</span><Crumb>arrives</Crumb></PanelHead><Controls params={params} folders={['motion']} also={() => { requestAnimationFrame(() => clock.replay()) }} /></>,
+          panel: <><PanelHead><span>{screen.name}</span><Crumb>arrives</Crumb></PanelHead><Controls params={params} folders={['motion']} clock={clock} /></>,
           dock: <MotionDock clock={clock} lanes={player.lanes} total={player.total} caption={screen.name} /> },
         { id: 'notes', label: 'Notes', badge: notes.open, panel: notes.panel },
       ]}

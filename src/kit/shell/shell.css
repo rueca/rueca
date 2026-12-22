@@ -155,8 +155,20 @@
 .rk-pre:hover{background:var(--rk-ctl-h)}
 .rk-pre svg{width:26px;height:26px;flex:none;color:var(--rk-fg-3)}
 .rk-pre b{display:block;font-weight:550;color:var(--rk-fg)}
-.rk-pre[aria-checked=true]{background:var(--rk-raised);box-shadow:0 0 0 1.5px var(--rk-fg)}
+.rk-pre[aria-checked=true]{background:var(--rk-raised);box-shadow:inset 0 0 0 1.5px var(--rk-fg)}
 .rk-pre[aria-checked=true] svg{color:var(--rk-fg)}
+
+/* the motion graph */
+.rk-mg{display:block;width:100%;height:auto;border-radius:7px;background:var(--rk-ctl);touch-action:none;user-select:none;-webkit-user-select:none}
+.rk-mg-ax{fill:none;stroke:var(--rk-line);stroke-width:1}
+.rk-mg-l{fill:none;stroke:var(--rk-fg);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.rk-mg-d{fill:var(--rk-note);pointer-events:none}
+.rk-mg-h{cursor:grab;outline:0}.rk-mg-h:active{cursor:grabbing}
+.rk-mg-h line{stroke:var(--rk-sel);stroke-width:1}
+.rk-mg-h .rk-hit{fill:transparent}
+.rk-mg-h .rk-knob{fill:var(--rk-raised);stroke:var(--rk-sel);stroke-width:1.5}
+.rk-mg-h:hover .rk-knob,.rk-mg-h:active .rk-knob{fill:var(--rk-sel)}
+.rk-mg-h:focus-visible .rk-knob{fill:var(--rk-sel);stroke-width:5;stroke-opacity:.35}
 
 /* notes */
 .rk-notes{display:flex;flex-direction:column;gap:2px;padding:0 6px 8px}
@@ -227,7 +239,7 @@
 .rk-tl .rk-ruler span{position:absolute;top:4px;transform:translateX(-50%)}
 .rk-tl .rk-ruler span::after{content:"";position:absolute;left:50%;top:15px;width:1px;height:400px;background:var(--rk-line)}
 .rk-tl .rk-lane{height:26px;position:relative}
-.rk-tl .rk-clip{position:absolute;top:4px;height:18px;border-radius:5px;background:var(--rk-fill);box-shadow:inset 0 0 0 .5px var(--rk-line)}
+.rk-tl .rk-clip{position:absolute;top:4px;height:18px;border-radius:5px;background:linear-gradient(90deg,var(--rk-fill) var(--rk-done,100%),var(--rk-ctl) 0);box-shadow:inset 0 0 0 .5px var(--rk-line)}
 .rk-tl .rk-head{position:absolute;top:0;bottom:0;width:1.5px;margin-left:-.75px;background:var(--rk-note);pointer-events:none}
 .rk-tl .rk-head::before{content:"";position:absolute;top:0;left:-4.25px;width:10px;height:10px;border-radius:2px 2px 5px 5px;background:var(--rk-note)}
 

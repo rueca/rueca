@@ -23,6 +23,18 @@ export function roveKey(e: KeyboardEvent<HTMLElement>, i: number, n: number, go:
   e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role=radio],[role=tab]')[j]?.focus()
 }
 
+/** Arrow keys on a row: each press changes the value at once, and the run of presses commits once, as one undo step.
+    Call `nudge` after each press, `end` when the row is clicked or loses focus. */
+export function useNudges(onCommit?: () => void) {
+  const run = useRef(0)
+  const commit = useRef(onCommit)
+  commit.current = onCommit
+  const end = () => { if (!run.current) return; clearTimeout(run.current); run.current = 0; commit.current?.() }
+  const nudge = () => { clearTimeout(run.current); run.current = window.setTimeout(end, NUDGE_RUN_MS) }
+  useEffect(() => end, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return { nudge, end }
+}
+
 interface RowBase { label: string; hint?: string; changed?: boolean; disabled?: boolean }
 
 export interface SliderRowProps extends RowBase {
@@ -50,12 +62,7 @@ export function SliderRow({ label, hint, changed, value, min, max, step = 1, uni
   const set = (v: number, animate: boolean) => { setSnap(animate); const q = quant(v); if (q !== value) onChange(q) }
   const text = fmt ? fmt(value) : value.toFixed(decimals(step))
 
-  /* arrow keys: each press changes the value at once, and the run of presses commits once, as one undo step */
-  const run = useRef(0)
-  const commit = useRef(onCommit)
-  commit.current = onCommit
-  const endRun = () => { if (!run.current) return; clearTimeout(run.current); run.current = 0; commit.current?.() }
-  useEffect(() => endRun, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const { nudge, end: endRun } = useNudges(onCommit)
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     endRun()
@@ -90,8 +97,7 @@ export function SliderRow({ label, hint, changed, value, min, max, step = 1, uni
     if (e.key in to) {
       e.preventDefault()
       set(to[e.key], true)
-      clearTimeout(run.current)
-      run.current = window.setTimeout(endRun, NUDGE_RUN_MS)
+      nudge()
       return
     }
     endRun()

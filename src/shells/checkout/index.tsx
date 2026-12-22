@@ -3,20 +3,9 @@
    every note for free. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { CircleDot, Eye, Link, List, MessageCircle, MousePointer2, RectangleHorizontal, Redo2, RotateCcw, Square, Type, Undo2, Workflow } from 'lucide-react'
-import { Controls, Crumb, FlowStage, IconButton, MotionDock, NavItem, NavSection, PanelHead, PickActions, PickBoard, PickList, Presence, Section, SegRow, Shell, clientLink, copyText, createClock, createParams, defineFlow, defineSchema, folder, layoutFlow, p, shellToast, useClientMode, useFlowPlayer, useHistoryHotkeys, useHotkeys, useItemParams, useNotes, usePicks, useValues, type Arrive, type Tunings } from '@kit/shell'
+import { Controls, Crumb, FlowStage, IconButton, MotionDock, NavItem, NavSection, PanelHead, PickActions, PickBoard, PickList, Presence, Section, SegRow, Shell, clientLink, copyText, createClock, createParams, defineFlow, defineSchema, folder, layoutFlow, p, shellToast, timing, useClientMode, useFlowPlayer, useHistoryHotkeys, useHotkeys, useItemParams, useNotes, usePicks, useValues, type Arrive, type Tunings } from '@kit/shell'
 import { Device, HOTSPOTS, LAYERS, ProtoCtx, SCREENS, screenOf, type LayerKind, type LayerProps } from './screens'
 import './proto.css'
-
-type Bezier = [number, number, number, number]
-const FEELS: Record<string, { label: string; hint: string; dur: number; ease: Bezier }> = {
-  snappy: { label: 'Snappy', hint: 'Quick, no fuss', dur: 220, ease: [0.2, 0, 0, 1] },
-  smooth: { label: 'Smooth', hint: 'The default', dur: 360, ease: [0.4, 0, 0.2, 1] },
-  gentle: { label: 'Gentle', hint: 'Slow settle', dur: 620, ease: [0.25, 0.1, 0.25, 1] },
-  bouncy: { label: 'Bouncy', hint: 'Overshoots', dur: 480, ease: [0.34, 1.56, 0.64, 1] },
-}
-const curveIcon = ([a, b, c, d]: Bezier) => function Curve({ size = 26, strokeWidth = 1.75 }: { size?: number; strokeWidth?: number }) {
-  return <svg width={size} height={size} viewBox="-3 -9 30 36" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" aria-hidden><path d={`M0 24C${a * 24} ${24 - b * 24} ${c * 24} ${24 - d * 24} 24 0`} /></svg>
-}
 
 const schema = defineSchema({
   device: folder('Device', {
@@ -35,10 +24,9 @@ const schema = defineSchema({
     start: p.select('cart', SCREENS.map((s) => ({ value: s.id, label: s.name })), { label: 'Starts at', display: 'dropdown', hint: 'The first screen of the flow. The map is laid out from here.' }),
   }),
   feel: folder('Feel', {
-    feel: p.select('smooth', Object.entries(FEELS).map(([value, f]) => ({ value, label: f.label, hint: f.hint, icon: curveIcon(f.ease) })), { display: 'tiles', hint: 'How a screen’s pieces arrive.' }),
+    feel: p.motion({ duration: 360, curve: [0.4, 0, 0.2, 1] }, { hint: 'How each piece, or the whole screen, moves.' }),
   }),
-  timing: folder('Timing', {
-    dur: p.number(360, { min: 100, max: 1200, step: 10, unit: 'ms', label: 'Duration', hint: 'How long each piece takes to arrive.' }),
+  rise: folder('Pieces', {
     stagger: p.number(60, { min: 0, max: 200, step: 5, unit: 'ms', hint: 'The delay between one piece and the next.' }),
     dist: p.number(16, { min: 0, max: 48, step: 1, unit: 'px', label: 'Travel', hint: 'How far each piece rises as it arrives.' }),
   }),
@@ -140,7 +128,7 @@ export default function Checkout() {
   const kind: Arrive = v.arrive[screen.id] ?? 'rise'
   const player = useFlowPlayer({
     flow, places, stage, screen: screen.id, onScreen: setScreen, clock, preview: mode === 'motion' && !client,
-    arrive: (to) => ({ kind: v.arrive[to] ?? 'rise', dur: v.dur, stagger: v.stagger, dist: v.dist, ease: `cubic-bezier(${FEELS[v.feel].ease.join(',')})` }),
+    arrive: (to) => ({ kind: v.arrive[to] ?? 'rise', stagger: v.stagger, dist: v.dist, ...timing(v.feel) }),
     pieces: (id) => (SCREENS.find((s) => s.id === id)?.layers ?? []).map((l) => ({ id: l.id, label: l.name })),
   })
   const cameName = SCREENS.find((s) => s.id === player.came)?.name
@@ -189,8 +177,8 @@ export default function Checkout() {
             <Section title="Arrives" changed={kind !== 'rise'} onReset={() => setArrive('rise')}>
               <SegRow bare label="Transition" hint={ARRIVES.find((a) => a.value === kind)?.hint} changed={kind !== 'rise'} value={kind} options={ARRIVES} onChange={setArrive} />
             </Section>
-            <Controls params={params} folders={['feel', 'timing']} also={(k, val) => { if (k === 'feel') { requestAnimationFrame(() => clock.replay()); return { dur: FEELS[val as string].dur } } }} /></>,
-          dock: <MotionDock clock={clock} lanes={player.lanes} total={player.total} caption={kind === 'none' ? `${screen.name} · a straight cut` : `${ARRIVES.find((a) => a.value === kind)?.label} · ${FEELS[v.feel].label}`} /> },
+            {kind !== 'none' && <Controls params={params} folders={kind === 'rise' ? ['feel', 'rise'] : ['feel']} clock={clock} />}</>,
+          dock: <MotionDock clock={clock} lanes={player.lanes} total={player.total} caption={screen.name} /> },
         { id: 'notes', label: 'Notes', badge: notes.open, panel: notes.panel },
       ]}
       mode={mode}

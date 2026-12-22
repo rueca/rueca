@@ -105,20 +105,23 @@ const dampingRatio = (bounce: number) => {
   return b >= 0 ? 1 - b : 1 / (1 + b)
 }
 
-/** Step response of a spring as a function of time (ms) → position (0 → 1, may overshoot). */
-export function springCurve(s: Spring): (ms: number) => number {
-  const w0 = (2 * Math.PI) / Math.max(0.05, s.duration / 1000)
-  const z = dampingRatio(s.bounce)
+/** Step response of a spring from its natural frequency (rad/s) and damping ratio: time (ms) → position (0 → 1). */
+export function stepResponse(w0: number, z: number): (ms: number) => number {
   return (ms: number) => {
     const t = Math.max(0, ms) / 1000
+    if (Math.abs(z - 1) < 1e-6) return 1 - Math.exp(-w0 * t) * (1 + w0 * t)
     if (z < 1) {
       const wd = w0 * Math.sqrt(1 - z * z)
       return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + ((z * w0) / wd) * Math.sin(wd * t))
     }
-    if (z === 1) return 1 - Math.exp(-w0 * t) * (1 + w0 * t)
     const r = Math.sqrt(z * z - 1), r1 = -w0 * (z - r), r2 = -w0 * (z + r)
     return 1 - (r2 * Math.exp(r1 * t) - r1 * Math.exp(r2 * t)) / (r2 - r1)
   }
+}
+
+/** Step response of a spring as a function of time (ms) → position (0 → 1, may overshoot). */
+export function springCurve(s: Spring): (ms: number) => number {
+  return stepResponse((2 * Math.PI) / Math.max(0.05, s.duration / 1000), dampingRatio(s.bounce))
 }
 
 /** Position of a spring `ms` after it starts (0 → 1). Accepts Duration+Bounce or physics. */

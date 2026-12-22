@@ -275,6 +275,11 @@
           "target": "@components/studio/core/io.ts"
         },
         {
+          "path": "src/kit/core/motion.ts",
+          "type": "registry:lib",
+          "target": "@components/studio/core/motion.ts"
+        },
+        {
           "path": "src/kit/core/notes.ts",
           "type": "registry:lib",
           "target": "@components/studio/core/notes.ts"
@@ -739,6 +744,11 @@
           "path": "src/kit/shell/MotionDock.tsx",
           "type": "registry:component",
           "target": "@components/studio/shell/MotionDock.tsx"
+        },
+        {
+          "path": "src/kit/shell/MotionRow.tsx",
+          "type": "registry:component",
+          "target": "@components/studio/shell/MotionRow.tsx"
         },
         {
           "path": "src/kit/shell/notes.tsx",

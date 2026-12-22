@@ -15,6 +15,7 @@
 --------------------------------------------------------------------------- */
 
 import type React from 'react'
+import { asMotion, type Motion } from './motion'
 
 export type Values = Record<string, unknown>
 
@@ -80,6 +81,9 @@ export interface TextDef extends Base<string> { type: 'text'; multiline?: boolea
 export interface SeedDef extends Base<number> { type: 'seed' }
 export interface CurveDef extends Base<[number, number, number, number]> { type: 'curve'; presets?: Record<string, [number, number, number, number]> }
 export interface SpringDef extends Base<{ stiffness: number; damping: number; mass: number }> { type: 'spring' }
+/** how something moves: a curve, a spring by feel, or a spring by its physics (core/motion). `presets`: the named
+    starting points offered above the graph; `{}` for none */
+export interface MotionDef extends Base<Motion> { type: 'motion'; presets?: Record<string, Motion> }
 export interface ImageDef extends Base<string | null> { type: 'image'; accept?: string }
 /** Opaque document value — never rendered as a row, but undoable, persisted and shared
    (`share: false` keeps a large one out of links).
@@ -95,7 +99,7 @@ export interface MonitorDef { type: 'monitor'; label?: string; get: () => number
 
 export type ValueDef =
   | NumberDef | RangeDef | AngleDef | Vec2Def | Vec3Def | SizeDef | ColorDef | PaletteDef | GradientDef
-  | SelectDef | MultiDef | BoolDef | TextDef | SeedDef | CurveDef | SpringDef | ImageDef | DataDef<any>
+  | SelectDef | MultiDef | BoolDef | TextDef | SeedDef | CurveDef | SpringDef | MotionDef | ImageDef | DataDef<any>
 export type ParamDef = ValueDef | ActionDef | MonitorDef
 
 export interface FolderOptions {
@@ -144,6 +148,8 @@ export const p = {
   seed: (value = 1, o: Opt<SeedDef> = {}): SeedDef => ({ type: 'seed', value, ...o }),
   curve: (value: [number, number, number, number], o: Opt<CurveDef> = {}): CurveDef => ({ type: 'curve', value, ...o }),
   spring: (value: SpringDef['value'], o: Opt<SpringDef> = {}): SpringDef => ({ type: 'spring', value, ...o }),
+  /** how something moves, tuned on a graph: `p.motion({ duration: 480, bounce: 0.35 })`. Play it with `timing(v.key)` */
+  motion: (value: Motion, o: Opt<MotionDef> = {}): MotionDef => ({ type: 'motion', value, ...o }),
   /** images are kept out of localStorage and share links by default (quota, privacy) */
   image: (value: string | null = null, o: Opt<ImageDef> = {}): ImageDef => ({ type: 'image', value, persist: false, share: false, ...o }),
   /** hidden document value: `p.data<Layer[]>([])` — typed, undoable, persisted, not rendered */
@@ -312,6 +318,7 @@ export function coerce(def: ParamDef, value: unknown): { ok: true; value: unknow
     case 'vec3': { const o = obj(value, ['x', 'y', 'z']); return o ? { ok: true, value: within(o, def) } : bad('expected { x, y, z }') }
     case 'size': { const o = obj(value, ['w', 'h']); return o && o.w > 0 && o.h > 0 ? { ok: true, value: within(o, def) } : bad('expected { w, h } > 0') }
     case 'spring': { const o = obj(value, ['stiffness', 'damping', 'mass']); return o ? { ok: true, value: o } : bad('expected { stiffness, damping, mass }') }
+    case 'motion': { const m = asMotion(value); return m ? { ok: true, value: m } : bad('expected { duration, curve }, { duration, bounce } or { stiffness, damping, mass }') }
     case 'color': return typeof value === 'string' && HEX.test(value.trim()) ? { ok: true, value: value.trim() } : bad('expected a hex colour')
     case 'palette': return Array.isArray(value) && value.length > 0 && value.every((c) => typeof c === 'string' && HEX.test(c)) ? { ok: true, value: def.max ? value.slice(0, def.max) : value } : bad('expected hex colours')
     case 'gradient': {
