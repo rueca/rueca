@@ -171,6 +171,7 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
 
   const flag = (k: string, f: 'persist' | 'share') => { const d = defs[k] as any; return !d || d[f] !== false }
   const pick = (v: Values, f: 'persist' | 'share') => Object.fromEntries(Object.entries(v).filter(([k]) => flag(k, f)))
+  const ownerOf = (k: string) => (defs[k] as { own?: { key: string } } | undefined)?.own?.key ?? k
   const labelOf = (k: string) => { const d = defs[k] as any; return d?.label ?? humanize(k) }
 
   const dev = typeof import.meta !== 'undefined' && (import.meta as any).env?.DEV
@@ -416,7 +417,9 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
     onCommit: (fn: (v: V, meta: CommitMeta) => void) => { commitListeners.add(fn); return () => { commitListeners.delete(fn) } },
     savePreset: (name: string, o: { keys?: (keyof V)[] } = {}) => {
       const s = store.getState()
-      const keys = (o.keys ?? opts.presetKeys ?? (Object.keys(s.values).filter((k) => flag(k, 'share') && isValueDef(defs[k]) && defs[k].type !== 'data' && defs[k].type !== 'page') as (keyof V)[])) as string[]
+      const named = (o.keys ?? opts.presetKeys) as string[] | undefined
+      // a size's own value goes with the control it belongs to
+      const keys = (named ? Object.keys(defs).filter((k) => named.includes(ownerOf(k))) : (Object.keys(s.values).filter((k) => flag(k, 'share') && isValueDef(defs[k]) && defs[k].type !== 'data' && defs[k].type !== 'page'))) as string[]
       const values = Object.fromEntries(keys.map((k) => [k, structuredClone((s.values as Values)[k])])) as Partial<V>
       // a built-in's name would make the user's copy unreachable — presets apply by name (break-it V12)
       let final = name.trim() || 'Preset'

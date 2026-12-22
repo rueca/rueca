@@ -20,6 +20,7 @@ import { useTheme } from '../core/theme'
 import { roveKey } from './rows'
 import { PAGE_SIZES, revealPiece } from './page-size'
 import type { PageView } from './page'
+import { SizeContext } from './tool'
 
 export interface ShellMode { id: string; label: string; badge?: number; panel: ReactNode; /** docks under the canvas while this mode is on (a timeline) */ dock?: ReactNode }
 export interface ShellTool { id: string; label: string; icon: ReactNode; hotkey?: string; /** also offered to a client in the present view */ client?: boolean }
@@ -162,6 +163,8 @@ export function Shell(p: ShellProps) {
     { label: theme === 'dark' ? 'Light interface' : 'Dark interface', run: toggleTheme },
   ], [p, theme, toggleTheme])
 
+  const { size, usualSize, applied } = p.page ?? {}
+  const sizing = useMemo(() => (size && usualSize && applied ? { size, usual: usualSize, applied } : null), [size, usualSize]) // eslint-disable-line react-hooks/exhaustive-deps
   const onPhone = p.page?.width === PHONE.width
   const sizes: ShellMenuItem[] = p.page ? [...PAGE_SIZES.map((s, i) => { const I = SIZE_ICON[s.id]; return { label: s.label, icon: <I className="rk-i" />, kbd: String(i + 1), current: s.width === p.page!.width, onSelect: () => p.page!.show(s.width) } }), ...(p.viewMenu?.length ? ['separator' as const] : [])] : []
 
@@ -228,7 +231,7 @@ export function Shell(p: ShellProps) {
                 onKeyDown={(e) => roveKey(e, k, p.modes.length, (j) => p.onMode(p.modes[j].id))}>{m.label}{!!m.badge && <i className="rk-badge">{m.badge}</i>}</button>)}
             </div>
           </div>
-          <div className="rk-panel" role="tabpanel" aria-label={mode.label}>{mode.panel}</div>
+          <div className="rk-panel" role="tabpanel" aria-label={mode.label}><SizeContext.Provider value={sizing}>{mode.panel}</SizeContext.Provider></div>
         </div>
 
         <div className="rk-bottom">{!p.present && mode.dock}</div>

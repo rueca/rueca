@@ -61,8 +61,9 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 /** The keys a version holds: the ones named in `keys` (default: every shareable value), minus `except`. */
 export function pickKeys(params: AnyParams, o: { keys?: string[]; except?: string[] } = {}): string[] {
   return Object.keys(params.getState().defaults).filter((k) => {
-    const d = params.defs[k] as { share?: boolean } | undefined
-    return !!d && isValueDef(params.defs[k]) && params.defs[k].type !== 'page' && d.share !== false && (!o.keys || o.keys.includes(k)) && !o.except?.includes(k)
+    const d = params.defs[k] as { share?: boolean; own?: { key: string } } | undefined
+    const named = d?.own?.key ?? k   // a size's own value goes with its control
+    return !!d && isValueDef(params.defs[k]) && params.defs[k].type !== 'page' && d.share !== false && (!o.keys || o.keys.includes(named)) && !o.except?.includes(named)
   })
 }
 
@@ -85,7 +86,7 @@ export function fullVersion(params: AnyParams, keys: string[], values: Record<st
 /** The same keys read off the values on the canvas. */
 export const versionOf = (keys: string[], values: Record<string, unknown>) => Object.fromEntries(keys.map((k) => [k, values[k]]))
 /** equal, whatever order an object's keys were written in (a piece changed and changed back moves to the end) */
-const alike = (a: unknown, b: unknown): boolean => equal(a, b) ||
+export const alike = (a: unknown, b: unknown): boolean => equal(a, b) ||
   (isObj(a) && isObj(b) && [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => alike(a[k], b[k])))
 export const differing = (keys: string[], a: Record<string, unknown>, b: Record<string, unknown>) => keys.filter((k) => !alike(a[k], b[k]))
 export const same = (keys: string[], a: Record<string, unknown>, b: Record<string, unknown>) => keys.every((k) => alike(a[k], b[k]))

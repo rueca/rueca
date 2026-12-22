@@ -212,8 +212,8 @@ const page = usePage(params, { client })                            // after use
 const notes = useNotes(params, { page, picks, … })
 <Shell page={page} …>
   {picks.board && !client
-    ? <PickBoard picks={picks} render={(x) => <PageFrame page={page}><Home {...x} /></PageFrame>} />
-    : <FlowStage …>{(s) => <PageFrame page={page}><Screen id={s.id} {...v} /></PageFrame>}</FlowStage>}
+    ? <PickBoard picks={picks} render={(x) => <PageFrame page={page}><Home {...page.at(x)} /></PageFrame>} />
+    : <FlowStage …>{(s) => <PageFrame page={page}><Screen id={s.id} {...page.at(v)} /></PageFrame>}</FlowStage>}
 </Shell>
 ```
 
@@ -236,8 +236,22 @@ rule that does this. In Tailwind 4 use container variants (`@max-[640px]/page:`)
   `VERSION`. A link and a note carry it, and the board shows every version at it.
 - On a client's own phone or tablet there is no frame: the page fills the screen at its real size, and their comments say
   "Phone" (a comment made at the page's starting size names none). On a laptop they get a Phone button beside Comment.
-- A control's value is the same at every size, so let the styles scale it: `font-size: calc(var(--size) * var(--type))`,
-  with `--type: .66` in the phone's rule. The slider then works at both.
+- **A value that should differ by size gets `sizes`** (number, select or boolean):
+  `size: p.number(84, { min: 36, max: 120, unit: 'px', sizes: { tablet: 92, phone: 55 } })`, or `sizes: true` when each
+  starts out the same as the laptop's. Seen on a phone the row reads "Size Phone" and changes only the phone; a size with
+  no value of its own follows the main one. Give it to what depends on the room: type sizes, spacing, columns, how much of
+  a picture shows, whether something shows at all. Not to colours, weights or words. Don't also scale that value in the
+  styles, or the row's number stops being true.
+- `page.at(v)` is the values as they are at the size on screen, under their plain names. Give the artifact that, on the
+  canvas and on the board, never `v` itself.
+- One size's value is kept beside the main one as `size@phone`. Use that name in a direction
+  (`values: { size: 108, 'size@phone': 71 }`). `VERSION` needs only `size`.
+- A piece's own rows (`useItemParams`) work the same. Tell `at` what each piece starts with, so one tuned on the laptop
+  keeps its phone size: `const BUILT = { over: Object.fromEntries(ids.map((id) => [id, defaultsOf(pieceSchema(id))])) }`,
+  then `page.at(v, BUILT)`. Type the changes with `PerSize<…>`.
+- A phone's layout goes up to 640 px and a tablet's to 1000. If the page's styles break elsewhere, say so in the schema,
+  or the rows and the layout disagree: `p.page(1280, { phone: 767, tablet: 1023 })`.
+- To ship it, the main value goes in the base style and each size's in its `@container page` rule.
 - Several pages are a flow like any other: one `PageFrame` per screen. A page reached by a link opens at its top.
 - A page may be as long as it needs; it scrolls in its frame. Give each section a `data-layer`: choosing it in the left
   column scrolls to it.
@@ -266,7 +280,7 @@ Say so in the handoff instead of improvising:
 
 - Dragging or stretching the timeline's bars. They show the motion; the panel changes it.
 - Resizing or turning a piece by hand, and snapping to a grid or to other pieces. Give it size and turn rows.
-- A control with its own value for each size, and two sizes side by side.
+- Two sizes of a web page side by side.
 - Pan and zoom on the canvas. The artifact is fitted to the space; a very large flow map gets small.
 - Wrapping a page that isn't built from React components in the project (another framework, a live site).
 - Export to image or video.

@@ -1,6 +1,7 @@
 /* The sizes a web page is looked at, and small helpers for the frame it is drawn in (page.tsx). No React. */
+import type { SizeId } from '../core/sizes'
 
-export interface PageSize { id: string; label: string; width: number; height: number }
+export interface PageSize { id: SizeId; label: string; width: number; height: number }
 /** What the size menu offers. Any other width is reached by dragging the page's edge. */
 export const PAGE_SIZES: PageSize[] = [
   { id: 'laptop', label: 'Laptop', width: 1280, height: 800 },
@@ -8,8 +9,15 @@ export const PAGE_SIZES: PageSize[] = [
   { id: 'phone', label: 'Phone', width: 390, height: 844 },
 ]
 
-/** The window's height at a width: a phone's or a tablet's when it is that narrow, otherwise a laptop's. */
-export const pageHeight = (width: number) => (width < 600 ? 844 : width < 1000 ? 1180 : 800)
+/** The widest a phone's layout goes, and a tablet's: where the page's own breakpoints are. */
+export interface Breaks { phone: number; tablet: number }
+export const BREAKS: Breaks = { phone: 640, tablet: 1000 }
+
+/** Whose layout a page has at a width. */
+export const sizeAt = (width: number, breaks: Breaks = BREAKS): SizeId => (width <= breaks.phone ? 'phone' : width <= breaks.tablet ? 'tablet' : 'laptop')
+
+/** The window's height at a width: a phone's or a tablet's when it has their layout, otherwise a laptop's. */
+export const pageHeight = (width: number, breaks: Breaks = BREAKS) => PAGE_SIZES.find((s) => s.id === sizeAt(width, breaks))!.height
 
 /** "Phone", or "612 px" for a width between the named ones. `near`: real devices differ by a little (a 412 px phone). */
 export function pageName(width: number, near = 0): string {

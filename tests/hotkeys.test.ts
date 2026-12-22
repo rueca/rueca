@@ -73,6 +73,18 @@ describe('dispatcher', () => {
     expect(pick).toHaveBeenCalledTimes(1)
     expect(two).not.toHaveBeenCalled()
   })
+  it('lets digits and Space through a slider that takes typing only after Enter, and still keeps Delete', () => {
+    const three = vi.fn(), del = vi.fn()
+    bind({ '3': three, backspace: del })
+    const row = document.createElement('div')
+    row.setAttribute('role', 'slider')
+    row.dataset.typing = 'enter'
+    document.body.append(row)
+    key('keydown', '3', row)
+    key('keydown', 'Backspace', row)
+    expect(three).toHaveBeenCalledTimes(1)
+    expect(del).not.toHaveBeenCalled()
+  })
   it('never fires while typing in an input', () => {
     const t = vi.fn()
     bind({ t })

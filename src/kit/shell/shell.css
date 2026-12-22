@@ -125,6 +125,7 @@
 .rk-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;height:28px;padding:0 10px;border-radius:7px;background:var(--rk-ctl);color:var(--rk-fg-2);overflow:hidden;user-select:none;-webkit-user-select:none}
 .rk-row .rk-lab{position:relative;z-index:1;white-space:nowrap;transition:color .12s}
 .rk-row[data-changed] .rk-lab{color:var(--rk-fg)}
+.rk-row .rk-lab small{margin-left:6px;font-size:11px;color:var(--rk-sel)}
 .rk-row.rk-slider{cursor:ew-resize;touch-action:none}
 .rk-row.rk-slider:hover{background:var(--rk-ctl-h)}
 .rk-row .rk-fill{position:absolute;inset:0 auto 0 0;width:var(--rk-pct);background:var(--rk-fill)}
@@ -137,6 +138,7 @@
 .rk-row.rk-seg{padding-right:2px}.rk-row.rk-seg .rk-segc{height:24px;background:none;padding:0}
 .rk-row.rk-seg .rk-segc .rk-hl{top:0;bottom:0;left:0;width:calc(100%/var(--rk-n))}
 .rk-row.rk-seg .rk-segc button{min-width:54px}
+.rk-row.rk-seg[data-only] .rk-segc button{min-width:28px;padding:0 8px}
 .rk-sw{display:flex;gap:6px}
 .rk-sw button{width:16px;height:16px;border-radius:50%;background:var(--rk-c);box-shadow:inset 0 0 0 .5px rgba(128,128,128,.4)}
 .rk-sw button[aria-checked=true]{box-shadow:0 0 0 2px var(--rk-panel),0 0 0 3.5px var(--rk-fg)}

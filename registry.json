@@ -305,6 +305,11 @@
           "target": "@components/studio/core/settle.ts"
         },
         {
+          "path": "src/kit/core/sizes.ts",
+          "type": "registry:lib",
+          "target": "@components/studio/core/sizes.ts"
+        },
+        {
           "path": "src/kit/core/snapshot.ts",
           "type": "registry:lib",
           "target": "@components/studio/core/snapshot.ts"

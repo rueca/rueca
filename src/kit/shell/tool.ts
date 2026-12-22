@@ -1,9 +1,10 @@
 /* The few hooks a tool needs besides the shell itself: is this the client's view, and undo on the keyboard. */
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useEffect, useMemo, useState } from 'react'
 import { useHotkeys } from '../core/hotkeys'
 import type { HistoryLike } from '../core/history'
 import { bindItem, createItemParams, type AnyParams } from '../core/params'
 import type { Schema } from '../core/schema'
+import type { SizeId } from '../core/sizes'
 
 const CLIENT = /[#?&]client(?=[&=]|$)/
 /** a hash the kit wrote: a share link, or comments coming back. Anything else is an anchor inside the prototype */
@@ -11,6 +12,10 @@ const OURS = /[#&](?:p|notes)=/
 
 /** a screen too small for the tool: a phone, either way up */
 export const NARROW = '(max-width: 560px), (max-height: 500px) and (pointer: coarse)'
+
+/** The size a web page is seen at, for the rows: one with `sizes` changes that size's value. `usual`: the size the page
+    opens at, whose value is the main one. The Shell provides it from its `page`. */
+export const SizeContext = createContext<{ size: SizeId; usual: SizeId; applied: () => boolean } | null>(null)
 
 /** Does a media query match, now and as it changes? */
 export function useMedia(query: string | false): boolean {

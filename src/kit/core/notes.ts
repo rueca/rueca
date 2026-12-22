@@ -152,7 +152,8 @@ export function captureSnapshot(src: CaptureSources): StudioSnapshot {
     at: new Date().toISOString(),
     url: params.shareURL(of),
     changed,
-    values: params.toJSON({ shareable: true, of }) as Record<string, unknown>,
+    // a size with no value of its own has nothing to say
+    values: Object.fromEntries(Object.entries(params.toJSON({ shareable: true, of }) as Record<string, unknown>).filter(([k, v]) => v !== null || defaults[k] !== null || !(params.defs[k] as { own?: unknown } | undefined)?.own)),
     steps: of ? [] : stepsOf(src.history ?? params),
     ...(t !== undefined && Number.isFinite(t) ? { t: Math.round(t) } : {}),
     ...(doc ? { doc } : {}),

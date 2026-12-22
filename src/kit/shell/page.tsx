@@ -3,7 +3,7 @@
      doc: folder('Document', { width: p.page(), … })            // in the schema
      const page = usePage(params, { client })
      <Shell page={page} …>
-       <FlowStage …>{() => <PageFrame page={page}><Home {...v} /></PageFrame>}</FlowStage>
+       <FlowStage …>{() => <PageFrame page={page}><Home {...page.at(v)} /></PageFrame>}</FlowStage>
      </Shell>
 
    The frame stands in for the browser window. The page scrolls in it, `position: fixed` holds to it, and the page's
@@ -11,24 +11,39 @@
    `vw` and `vh`. (`@media` and `vw` follow the real window, which isn't what is being shown.)
 
    The size is where someone is looking, not part of the design: undo, reset and the versions leave it alone; a link
-   and a note carry it. On a client's own phone or tablet there is no frame: the page fills the screen, as it will
+   and a note carry it. A control can have its own value per size (`sizes`, core/sizes.ts): `page.at(v)` is the values
+   as they are at the size on screen. On a client's own phone or tablet there is no frame: the page fills the screen, as it will
    when it is real. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import type { AnyParams } from '../core/params'
 import { useStore } from 'zustand'
 import { useHotkeys } from '../core/hotkeys'
-import { LAYOUT_EVENT, REFIT_EVENT } from './Shell'
-import { PAGE_SIZES, dragWidth, pageHeight, pageName, windowRule } from './page-size'
+import type { PageDef } from '../core/schema'
+import { SIZE_IDS, atSize, overBuilt, type SizeId } from '../core/sizes'
+import { LAYOUT_EVENT, REFIT_EVENT, shellToast } from './Shell'
+import { BREAKS, PAGE_SIZES, dragWidth, pageHeight, pageName, sizeAt, windowRule } from './page-size'
+import { alike } from './pick-list'
 import { NARROW, useMedia } from './tool'
 
 /** is it, or something it sits in, held in place while the page scrolls (a fixed or sticky header)? */
 const staysPut = (el: HTMLElement, box: HTMLElement) => { for (let e: HTMLElement | null = el; e && e !== box; e = e.parentElement) if (/fixed|sticky/.test(getComputedStyle(e).position)) return true; return false }
+
+type Built = Record<string, Record<string, Record<string, unknown>>>
+const resolve = (v: Record<string, unknown>, size: SizeId, built?: Built) =>
+  atSize(built ? { ...v, ...Object.fromEntries(Object.entries(built).map(([k, b]) => [k, overBuilt(b, v[k])])) } : v, size)
 
 export function usePage(params: AnyParams, { client }: { client: boolean }) {
   const key = useMemo(() => Object.keys(params.defs).find((k) => params.defs[k].type === 'page') ?? '', [params])
   const width = useStore(params, (s) => Number((s.values as Record<string, unknown>)[key]) || PAGE_SIZES[0].width)
   const touch = useMedia(`${NARROW}, (pointer: coarse)`)
   const fill = client && touch
+  const breaks = useMemo(() => { const d = params.defs[key] as PageDef | undefined; return { phone: d?.phone ?? BREAKS.phone, tablet: d?.tablet ?? BREAKS.tablet } }, [params, key])
+  /* whose layout is on screen: the frame's, or this device's own */
+  const phone = useMedia(fill && `(max-width: ${breaks.phone}px)`), tablet = useMedia(fill && `(max-width: ${breaks.tablet}px)`)
+  const size = fill ? (phone ? 'phone' : tablet ? 'tablet' : 'laptop') : sizeAt(width, breaks)
+  const first = Number((params.getState().defaults as Record<string, unknown>)[key]) || PAGE_SIZES[0].width
+  /** what the artifact was last given `at` a size: whether it is given them at all, and what its pieces start with */
+  const given = useRef<{ built?: Built } | null>(null)
   /** the frames on the canvas, how far each screen's page is scrolled, and the last screen that was */
   const frames = useRef({ boxes: new Set<HTMLElement>(), tops: new Map<string, number>(), last: '' })
   /** the piece at the top of each frame before the width changed, to be put back there: `part` of it scrolled past,
@@ -55,23 +70,43 @@ export function usePage(params: AnyParams, { client }: { client: boolean }) {
     held.current = []
   }, [width])
 
+  /* undoing something that was changed at another size shows nothing here, so say what it was */
+  const was = useRef(params.values() as Record<string, unknown>)
+  useEffect(() => params.onCommit((v, { kind, label }) => {
+    const old = was.current, now = v as Record<string, unknown>
+    was.current = now
+    if (kind !== 'undo' && kind !== 'redo') return
+    const same = (s: SizeId) => alike(resolve(old, s, given.current?.built), resolve(now, s, given.current?.built))
+    if (!same(size) || SIZE_IDS.every(same)) return
+    shellToast(`${kind === 'undo' ? 'Undid' : 'Redid'} ${label}`)
+  }), [params, size])
+
   useHotkeys(Object.fromEntries(client ? [] : PAGE_SIZES.map((s, i) => [String(i + 1), { run: () => show(s.width), label: `${s.label} size`, group: 'View' }])), [client, show])
 
   return {
     /** the schema key that holds the width */
-    key, width, height: pageHeight(width),
+    key, width, height: pageHeight(width, breaks),
     /** a client on their own phone or tablet: the page takes the whole screen */
     fill,
     /** "Phone", or "612 px" */
     label: pageName(width),
     /** the name of the size it opens at, which goes without saying */
-    usual: pageName(Number((params.getState().defaults as Record<string, unknown>)[key]) || PAGE_SIZES[0].width),
+    usual: pageName(first),
+    /** whose layout is on screen, and whose it opens with: that one's values are the main ones */
+    size, usualSize: sizeAt(first, breaks),
+    /** The values as they are at this size: give the artifact these, on the canvas and on the board. `built`: what each
+        piece starts with, by the key that holds the changes to it: `page.at(v, { over: BUILT })` */
+    at: <V extends object>(values: V, built?: Built): V => {
+      given.current = { built }
+      return resolve(values as Record<string, unknown>, size, built) as V
+    },
+    applied: () => !!given.current,
     show,
-    reset: () => show(Number((params.getState().defaults as Record<string, unknown>)[key]) || PAGE_SIZES[0].width),
+    reset: () => show(first),
     /** what is really on screen, for a note: the frame's size, or this device's */
     seen: (): { width: number; height: number } => {
       const box = fill ? [...frames.current.boxes].find((b) => b.clientHeight) : null
-      return box ? { width: box.clientWidth, height: box.clientHeight } : { width, height: pageHeight(width) }
+      return box ? { width: box.clientWidth, height: box.clientHeight } : { width, height: pageHeight(width, breaks) }
     },
     frames: frames.current,
   }

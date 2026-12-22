@@ -29,11 +29,14 @@ const typing = (e: KeyboardEvent) => {
 }
 /** A focused number field / slider owns what typing a number uses: digits, arithmetic, Space, Backspace, Delete and
     arrows (break-it V3: typing "2" into a focused field must not fire the canvas "20% opacity" hotkey). Letters
-    still reach the tool: a slider keeps focus after a drag, and P or C right after must work. */
+    still reach the tool: a slider keeps focus after a drag, and P or C right after must work. A slider that takes
+    typing only once it is opened (Enter: `data-typing="enter"`) has no use for digits and Space either, so 3 for the
+    phone and Space to play go through. */
 const onField = (e: KeyboardEvent) => {
   if (e.metaKey || e.ctrlKey) return false
   const el = e.target as HTMLElement | null
-  if (!el?.closest?.('[role="spinbutton"],[role="slider"]')) return false
+  const field = el?.closest?.('[role="spinbutton"],[role="slider"]')
+  if (!field || (/^[\d ]$/.test(e.key) && (field as HTMLElement).dataset.typing === 'enter')) return false
   return /^[\d.,+\-*/=% ]$/.test(e.key) || /^(Backspace|Delete|Arrow|Home|End|Page)/.test(e.key)
 }
 /** Space / Enter on a focused button belong to the button. */

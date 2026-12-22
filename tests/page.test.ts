@@ -19,7 +19,7 @@ describe('the size a page is shown at', () => {
   it('has a name, or its width', () => {
     expect([1280, 820, 390, 612].map((w) => pageName(w))).toEqual(['Laptop', 'Tablet', 'Phone', '612 px'])
     expect([pageName(412, 48), pageName(320, 48)]).toEqual(['Phone', '320 px'])
-    expect([390, 700, 1280].map(pageHeight)).toEqual([844, 1180, 800])
+    expect([390, 700, 1280].map((w) => pageHeight(w))).toEqual([844, 1180, 800])
   })
   it('follows the edge at twice the pointer, catches on the named sizes and stops at the ends', () => {
     expect(dragWidth(1280, -100, 0.5)).toBe(880)

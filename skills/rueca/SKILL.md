@@ -93,6 +93,7 @@ what it does in plain words. The kit picks the control from the line:
 | `p.text('…')` | A field |
 | `p.motion({ duration: 360, curve: [0.4, 0, 0.2, 1] })` or `p.motion({ duration: 480, bounce: 0.45 })` | How something moves: four starting points, a graph with handles to drag, and the same move as a curve, a spring or its physics. Play it with `timing(v.key)`. It belongs in Motion, one to a panel |
 | `when: (v) => …` on a line | The row exists only while that is true |
+| `sizes: { phone: 55 }` on a line | On a web page: its own value on a phone (`references/shell.md`, "Web pages") |
 
 Keep it small. A panel shows **at most eight rows** at rest, in at most three sections. Offer what the person will
 actually weigh (the two radii in question, the three accent candidates), not every value in the stylesheet. A
@@ -153,7 +154,7 @@ back in a link. You don't build any of that: `useNotes` does it.
    side by side, and no two look the same. Click another one, then `⌘Z`: you are back. Go to another screen and
    click Pick A in the list: it opens on the screen where you starred it.
 8. A web page: press `1`, `2` and `3`, then drag its right edge from wide to narrow. At every width nothing overlaps,
-   runs off the side or gets too small to read.
+   runs off the side or gets too small to read. A row that says "Phone" changes the phone and leaves the laptop alone.
 9. No errors in the console, in the light and the dark interface (zoom menu, bottom right).
 
 **9. Hand off** in a few lines: how to open it, the three or four things worth trying, how to keep a version

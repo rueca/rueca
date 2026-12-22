@@ -35,7 +35,9 @@ export function useNudges(onCommit?: () => void) {
   return { nudge, end }
 }
 
-interface RowBase { label: string; hint?: string; changed?: boolean; disabled?: boolean }
+interface RowBase { label: string; hint?: string; changed?: boolean; disabled?: boolean; /** what it changes, when that isn't everything: "Phone" */ only?: string }
+const Lab = ({ label, only }: { label: string; only?: string }) => <span className="rk-lab">{label}{only && <small>{only}</small>}</span>
+const said = (label: string, only?: string) => (only ? `${label}, ${only.toLowerCase()} only` : label)
 
 export interface SliderRowProps extends RowBase {
   value: number
@@ -50,7 +52,7 @@ export interface SliderRowProps extends RowBase {
   onReset?: () => void
 }
 
-export function SliderRow({ label, hint, changed, value, min, max, step = 1, unit, fmt, onChange, onCommit, onReset }: SliderRowProps) {
+export function SliderRow({ label, only, hint, changed, value, min, max, step = 1, unit, fmt, onChange, onCommit, onReset }: SliderRowProps) {
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; v: number; moved: boolean; onVal: boolean } | null>(null)
   const [snap, setSnap] = useState(false)
@@ -111,13 +113,13 @@ export function SliderRow({ label, hint, changed, value, min, max, step = 1, uni
   }
 
   return (
-    <div ref={ref} className={cx('rk-row rk-slider', snap && 'rk-snap', dragging && 'rk-drag')} role="slider" tabIndex={0} title={hint}
-      aria-label={label} aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} aria-valuetext={`${text}${unit ?? ''}`} data-changed={changed || undefined}
+    <div ref={ref} className={cx('rk-row rk-slider', snap && 'rk-snap', dragging && 'rk-drag')} role="slider" data-typing="enter" tabIndex={0} title={hint}
+      aria-label={said(label, only)} aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} aria-valuetext={`${text}${unit ?? ''}`} data-changed={changed || undefined}
       style={{ '--rk-pct': bounded ? `${((value - lo) / (hi - lo)) * 100}%` : '0%' } as CSSProperties}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDragging(false) }}
       onDoubleClick={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') onReset?.() }} onKeyDown={key} onBlur={endRun}>
       {bounded && <i className="rk-fill" />}
-      <span className="rk-lab">{label}</span>
+      <Lab label={label} only={only} />
       <span className="rk-val rk-mono">
         {editing
           ? <input className="rk-mono" autoFocus defaultValue={text} onFocus={(e) => e.currentTarget.select()} onBlur={(e) => finish(e.currentTarget.value)}
@@ -134,14 +136,14 @@ interface ChoiceRowProps<T extends string> extends RowBase { value: T; options: 
 /** `bare`: the section's title already says what this is, so the choices take the whole row */
 
 /** Up to four choices: all of them visible, one sliding highlight. */
-export function SegRow<T extends string>({ label, hint, changed, value, options, onChange, bare }: ChoiceRowProps<T> & { bare?: boolean }) {
+export function SegRow<T extends string>({ label, only, hint, changed, value, options, onChange, bare }: ChoiceRowProps<T> & { bare?: boolean }) {
   const i = Math.max(0, options.findIndex((o) => o.value === value))
   // a click slides the highlight; a key press jumps (keyboard moves shouldn't animate)
   const [jump, setJump] = useState(false)
   return (
-    <div className={bare ? 'rk-row rk-seg rk-bare' : 'rk-row rk-seg'} title={hint} data-changed={changed || undefined}>
-      {!bare && <span className="rk-lab">{label}</span>}
-      <div className="rk-segc" role="radiogroup" aria-label={label} data-jump={jump || undefined} onPointerDown={() => setJump(false)} style={{ '--rk-n': options.length, '--rk-i': i } as CSSProperties}>
+    <div className={bare ? 'rk-row rk-seg rk-bare' : 'rk-row rk-seg'} data-only={only} title={hint} data-changed={changed || undefined}>
+      {!bare && <Lab label={label} only={only} />}
+      <div className="rk-segc" role="radiogroup" aria-label={said(label, only)} data-jump={jump || undefined} onPointerDown={() => setJump(false)} style={{ '--rk-n': options.length, '--rk-i': i } as CSSProperties}>
         <i className="rk-hl" />
         {options.map((o, k) => <button key={o.value} role="radio" aria-checked={k === i} tabIndex={k === i ? 0 : -1} title={o.hint} onClick={() => onChange(o.value)}
           onKeyDown={(e) => roveKey(e, k, options.length, (j) => { setJump(true); onChange(options[j].value) })}>{o.label}</button>)}
@@ -154,11 +156,11 @@ export function SegRow<T extends string>({ label, hint, changed, value, options,
 const chosen = (options: Choice[], value: string, k: number) => (k === Math.max(0, options.findIndex((o) => o.value === value)) ? 0 : -1)
 
 /** Choices that are colours. */
-export function SwatchRow<T extends string>({ label, hint, changed, value, options, onChange }: ChoiceRowProps<T>) {
+export function SwatchRow<T extends string>({ label, only, hint, changed, value, options, onChange }: ChoiceRowProps<T>) {
   return (
     <div className="rk-row" title={hint} data-changed={changed || undefined}>
-      <span className="rk-lab">{label}</span>
-      <div className="rk-sw" role="radiogroup" aria-label={label}>
+      <Lab label={label} only={only} />
+      <div className="rk-sw" role="radiogroup" aria-label={said(label, only)}>
         {options.map((o, k) => <button key={o.value} role="radio" aria-checked={o.value === value} tabIndex={chosen(options, value, k)} aria-label={o.label} title={o.label} style={{ '--rk-c': o.swatch ?? o.value } as CSSProperties}
           onClick={() => onChange(o.value)} onKeyDown={(e) => roveKey(e, k, options.length, (j) => onChange(options[j].value))} />)}
       </div>
@@ -167,11 +169,11 @@ export function SwatchRow<T extends string>({ label, hint, changed, value, optio
 }
 
 /** More than four choices: the platform's own menu, so it works with a keyboard and on a phone. */
-export function SelectRow<T extends string>({ label, hint, changed, value, options, onChange }: ChoiceRowProps<T>) {
+export function SelectRow<T extends string>({ label, only, hint, changed, value, options, onChange }: ChoiceRowProps<T>) {
   return (
     <label className="rk-row" title={hint} data-changed={changed || undefined}>
-      <span className="rk-lab">{label}</span>
-      <select className="rk-select" aria-label={label} value={value} onChange={(e) => onChange(e.currentTarget.value as T)}>
+      <Lab label={label} only={only} />
+      <select className="rk-select" aria-label={said(label, only)} value={value} onChange={(e) => onChange(e.currentTarget.value as T)}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </label>
@@ -193,10 +195,10 @@ export function TilesRow<T extends string>({ label, value, options, onChange }: 
   )
 }
 
-export function ToggleRow({ label, hint, changed, value, onChange }: RowBase & { value: boolean; onChange: (v: boolean) => void }) {
+export function ToggleRow({ label, only, hint, changed, value, onChange }: RowBase & { value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button className="rk-row rk-toggle" role="switch" aria-checked={value} aria-label={label} title={hint} data-changed={changed || undefined} onClick={() => onChange(!value)}>
-      <span className="rk-lab">{label}</span><i className="rk-tog" />
+    <button className="rk-row rk-toggle" role="switch" aria-checked={value} aria-label={said(label, only)} title={hint} data-changed={changed || undefined} onClick={() => onChange(!value)}>
+      <Lab label={label} only={only} /><i className="rk-tog" />
     </button>
   )
 }
