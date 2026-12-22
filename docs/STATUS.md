@@ -106,7 +106,10 @@ Geist Mono code — landing + gallery only; product chrome stays Inter.
    (Packaging owns src/landing); comment-pin initials label (ui-design); video timeline labels.
 3. Untested areas worth one more agent later: undo storms in flows/journey/generate, photo HistoryList jump,
    canvas zoom extremes, real pointer lock.
-4. LIVE at https://rueca.dev (Vercel project `rueca`, team RC IDP, Pro; deploys every push to main; www redirects).
+4. 2026-12-21: the site is down for the redesign. rueca.dev shows an "under construction" page, passed through from the
+   private Vercel project `rueca-next` (vercel.json `rewrites`); this repo still serves `/r/*.json`, which installs
+   depend on. To bring the 0.2 site back, restore vercel.json from before that date.
+   Before: LIVE at https://rueca.dev (Vercel project `rueca`, team RC IDP, Pro; deploys every push to main; www redirects).
    Repo rueca/rueca still PRIVATE. 2026-10-10: wire-style shells, Rueca landing rebrand and brand board committed and
    live (QA 38/38, 0 console errors live). Martina Plantijn (display) is a local() trial — public visitors see
    Alegreya until licensed. npm scope @rueca free (Rafael creates the npm org when publishing). Open: make the repo
