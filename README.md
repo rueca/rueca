@@ -13,7 +13,8 @@ It ships three ways: an **agent skill** that teaches your coding agent to build 
 harness properly, a **Claude Code plugin** that bundles it, and a **component
 registry** for the kit itself.
 
-**[Live site and example tools →](https://rueca.dev)**
+The website is being redesigned: [follow along →](https://rafaelcespedes.com/rueca). Until it's back,
+[run the example tools](#develop) from this repo.
 
 ## Install
 
