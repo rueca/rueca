@@ -76,6 +76,10 @@ The artifact must know nothing about the tool. These markers connect them:
 Style it as if the tool weren't there: the tool resets nothing inside the artifact, so set `box-sizing`, the font and
 the colours on your own wrapper, and name your variables freely (the tool's own all start `--rk-`).
 
+**A web page or a site** goes in a `<PageFrame>` instead of a device frame, and is laid out for a phone as well as a
+laptop. Read "Web pages" in `references/shell.md` before you write its styles: its breakpoints are
+`@container page (…)`, never `@media`.
+
 Use real content: real names, prices, sentences of real length. A prototype is judged on its content.
 
 **4. Declare what can change**, in the schema in `Tool.tsx`. One line per control, each with a `hint` that says
@@ -148,7 +152,9 @@ back in a link. You don't build any of that: `useNotes` does it.
 7. Change a value and press `S`: "Pick A" appears under Versions. `B` shows every version of the current screen
    side by side, and no two look the same. Click another one, then `⌘Z`: you are back. Go to another screen and
    click Pick A in the list: it opens on the screen where you starred it.
-8. No errors in the console, in the light and the dark interface (zoom menu, bottom right).
+8. A web page: press `1`, `2` and `3`, then drag its right edge from wide to narrow. At every width nothing overlaps,
+   runs off the side or gets too small to read.
+9. No errors in the console, in the light and the dark interface (zoom menu, bottom right).
 
 **9. Hand off** in a few lines: how to open it, the three or four things worth trying, how to keep a version
 (`S`) and compare them (`B`), how to leave a note (`C`, click, write, Send), and how to share it (Share → Copy

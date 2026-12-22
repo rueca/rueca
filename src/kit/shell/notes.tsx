@@ -15,6 +15,8 @@ import { packComments, unpackComments } from './link-notes'
 import { LAYOUT_EVENT, shellToast, useShellRoot } from './Shell'
 import { PanelHead, Crumb } from './rows'
 import type { Picks } from './picks'
+import type { PageView } from './page'
+import { PAGE_SIZES, pageName, revealPiece } from './page-size'
 
 export interface Draft { id: string; text: string; target: string; x: number; y: number; snapshot: StudioSnapshot; from?: 'client'; source?: NoteSource }
 export interface NoteView {
@@ -31,15 +33,24 @@ export interface NoteView {
   sentId?: string
 }
 
-export function useNoteQueue(params: AnyParams, clock?: { time(): number }, picks?: Picks) {
-  const versions = useRef(picks)
+export function useNoteQueue(params: AnyParams, clock?: { time(): number }, picks?: Picks, page?: PageView) {
+  const versions = useRef(picks), looking = useRef(page)
   versions.current = picks
-  /** the state a note is written on, and the version that is; or, given a name, that version's state */
-  const snap = useCallback((name?: string): StudioSnapshot => {
-    const v = versions.current, there = name ? v?.stateOf(name) : null
+  looking.current = page
+  /** the state a note is written on, the version that is and the size the page is seen at; or, for a comment that
+      came by link, that version's state and that size */
+  const snap = useCallback((name?: string, at?: { width: number; height: number }): StudioSnapshot => {
+    const v = versions.current, pg = looking.current, there = name ? v?.stateOf(name) : null
     const s = captureSnapshot(there ? { params, values: there.values } : { params, clock })
     const on = name ? { name, ...(there?.tuned?.length ? { tuned: there.tuned } : {}) } : v?.version()
     if (v?.tunedKey) delete s.changed[v.tunedKey]   // the other versions' changes: not what this note is about
+    if (pg?.key) {
+      const seen = at ?? pg.seen()
+      s.view = { ...s.view, ...seen, page: pageName(seen.width, 48) }
+      delete s.changed[pg.key]   // `view` says it
+      s.values = { ...s.values, [pg.key]: seen.width }
+      s.url = params.shareURL({ ...there?.values, [pg.key]: seen.width })
+    }
     return on ? { ...s, version: on } : s
   }, [params, clock])
   const key = `studio:${params.id}:drafts`
@@ -60,8 +71,8 @@ export function useNoteQueue(params: AnyParams, clock?: { time(): number }, pick
       const { comments: got, url } = unpackComments(location.href)
       if (url !== location.href) history.replaceState(null, '', url)
       if (!got.length) return
-      const fresh = got.map((c, i): Draft => ({ id: `client-${Date.now().toString(36)}-${i}`, text: c.s, target: c.t, x: c.x, y: c.y, from: 'client', snapshot: snap(c.v) }))
-      setDrafts((d) => [...d, ...fresh.filter((c) => !d.some((x) => x.from === 'client' && x.target === c.target && x.text === c.text && x.snapshot.version?.name === c.snapshot.version?.name))])
+      const fresh = got.map((c, i): Draft => ({ id: `client-${Date.now().toString(36)}-${i}`, text: c.s, target: c.t, x: c.x, y: c.y, from: 'client', snapshot: snap(c.v, c.w && c.h ? { width: c.w, height: c.h } : undefined) }))
+      setDrafts((d) => [...d, ...fresh.filter((c) => !d.some((x) => x.from === 'client' && x.target === c.target && x.text === c.text && x.snapshot.version?.name === c.snapshot.version?.name && x.snapshot.view.page === c.snapshot.view.page))])
       shellToast(`${got.length} ${got.length === 1 ? 'comment' : 'comments'} from your client, added as ${got.length === 1 ? 'a draft' : 'drafts'}`)
     }
     take()
@@ -119,10 +130,10 @@ export function useNoteQueue(params: AnyParams, clock?: { time(): number }, pick
   /** the client's comments packed into a link for the designer. It opens the tool, not the client view */
   const mine = drafts.filter((d) => d.from === 'client' && d.text.trim())
   const clientLink = useCallback(() => {
-    return packComments(params.shareURL(), mine.map((d) => ({ t: d.target, x: d.x, y: d.y, s: d.text, v: d.snapshot.version?.name })))
+    return packComments(params.shareURL(), mine.map((d) => ({ t: d.target, x: d.x, y: d.y, s: d.text, v: d.snapshot.version?.name, ...(d.snapshot.view.page ? { w: d.snapshot.view.width, h: d.snapshot.view.height } : {}) })))
   }, [mine, params])
 
-  return { notes, drafts, add, write, drop, close, send, clientLink, clientCount: mine.length, ready: ready.length, online, agentBusy: sent.some((n) => noteTurn(n) === 'agent'), open: notes.filter((n) => n.status !== 'done').length }
+  return { notes, drafts, add, write, drop, close, send, clientLink, clientCount: mine.length, ready: ready.length, online, usualSize: page?.usual, agentBusy: sent.some((n) => noteTurn(n) === 'agent'), open: notes.filter((n) => n.status !== 'done').length }
 }
 export type NoteQueue = ReturnType<typeof useNoteQueue>
 
@@ -161,7 +172,7 @@ export function NotesPanel({ queue, labelFor, active, onOpen, editing, onEdit }:
                     onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur() } if (e.key === 'Escape') { e.currentTarget.value = n.text; e.currentTarget.blur() } }} />
                 : <p onDoubleClick={() => n.status === 'draft' && onEdit(n.key)}>{n.text}</p>}
               <div className="rk-meta">
-                {n.target && <span>{[n.snapshot.version?.name, labelFor(n.target)].filter(Boolean).join(' · ')}</span>}
+                {n.target && <span>{[n.snapshot.version?.name, labelFor(n.target), n.snapshot.view.page !== queue.usualSize && n.snapshot.view.page].filter(Boolean).join(' · ')}</span>}
                 {n.snapshot.t !== undefined && <span className="rk-tag rk-mono">{(n.snapshot.t / 1000).toFixed(2)}s</span>}
                 {changes(n.snapshot) > 0 && <span className="rk-tag rk-mono">{changes(n.snapshot)} changed</span>}
                 {sourceLabel(n.source) && <span className="rk-tag rk-mono" title={n.source?.file ? `${n.source.file}${n.source.line != null ? `:${n.source.line}` : ''}` : undefined}>{sourceLabel(n.source)}</span>}
@@ -201,8 +212,9 @@ export function Pins({ notes, active, onPick, apart }: { notes: NoteView[]; acti
       const within = board ? (on && board.querySelector(`[data-version="${CSS.escape(on)}"]`)) || board.querySelector('.rk-tile[data-current]') : canvas
       const el = within?.querySelector<HTMLElement>(`[data-layer="${CSS.escape(n.target)}"]`)
       if (!el?.getClientRects().length) continue   // not drawn (offsetParent would also leave out every svg)
-      const r = el.getBoundingClientRect()
-      next[n.key] = { x: Math.round(r.right - c.left + 12), y: Math.round(r.top - c.top) }
+      const r = el.getBoundingClientRect(), f = el.closest('.rk-page-in')?.getBoundingClientRect()
+      if (f && (r.bottom < f.top + 4 || r.top > f.bottom - 4)) continue   // scrolled out of the page's frame
+      next[n.key] = { x: Math.round(Math.min(r.right - c.left + 12, c.width - 14)), y: Math.round(Math.max(r.top, f?.top ?? r.top, c.top + 14) - c.top) }
     }
     setPos((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
   }, [root, notes, apart])
@@ -230,6 +242,9 @@ export function Composer({ at, initial = '', placeholder = 'Leave a comment', on
   )
 }
 
+/** where a client's comment box goes: beside the spot, and whole on the canvas, above the bar */
+const boxAt = (x: number, y: number, canvas: Element) => ({ x: Math.max(8, Math.min(x, canvas.clientWidth - 264)), y: Math.max(8, Math.min(y, canvas.clientHeight - 132)) })
+
 export function Presence({ agentBusy, children }: { agentBusy?: boolean; children?: ReactNode }) {
   return <>{children}<span className="rk-av rk-agent" data-busy={agentBusy || undefined} title={agentBusy ? 'The agent has notes to answer' : 'Agent'}><AgentMark /></span></>
 }
@@ -246,6 +261,8 @@ export function useNotes(params: AnyParams, o: {
   /** the tool's versions: a note then says which one it was written on, shows only there, and opening it goes there */
   picks?: Picks
   clock?: { time(): number }
+  /** a web page on the canvas (usePage): a note then says the size it was seen at, and opening it goes back to it */
+  page?: PageView
   /** the present view: a client's comments stay drafts and leave by link */
   client: boolean
   /** the current tool, and how to change it: notes are written with the tool whose id is 'comment' */
@@ -260,7 +277,7 @@ export function useNotes(params: AnyParams, o: {
   /** what the share sheet calls the link a client sends */
   title?: string
 }) {
-  const queue = useNoteQueue(params, o.clock, o.picks)
+  const queue = useNoteQueue(params, o.clock, o.picks, o.page)
   const [active, setActive] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [composer, setComposer] = useState<{ id: string; x: number; y: number; text?: string } | null>(null)
@@ -269,7 +286,14 @@ export function useNotes(params: AnyParams, o: {
     setActive(n.key)
     if (on && o.picks?.elsewhere(on)) o.picks.open(on, { here: true })
     o.picks?.setBoard(false)
+    if (o.page && n.snapshot.view.page) {
+      // a 412 px phone is shown at the phone's size: near enough, and it keeps the size menu's place
+      const near = PAGE_SIZES.find((s) => s.label === n.snapshot.view.page)
+      o.page.show(near?.width ?? n.snapshot.view.width)
+    }
     o.onGo(n.target)
+    // once the piece is drawn at that size
+    requestAnimationFrame(() => requestAnimationFrame(() => revealPiece(document.querySelector('.rk-canvas'), n.target)))
   }
 
   /** a click on the canvas: with the comment tool on something with data-layer it starts a note. True if it did. */
@@ -278,16 +302,16 @@ export function useNotes(params: AnyParams, o: {
     if (!el?.dataset.layer) return false
     const r = el.getBoundingClientRect()
     const id = queue.add(el.dataset.layer, { x: +((e.clientX - r.left) / r.width).toFixed(3), y: +((e.clientY - r.top) / r.height).toFixed(3) }, o.client ? 'client' : undefined)
-    if (o.client) setComposer({ id, x: Math.min(at.x + 16, e.currentTarget.clientWidth - 264), y: at.y - 12 })
+    if (o.client) setComposer({ id, ...boxAt(at.x + 16, at.y - 12, e.currentTarget) })
     else { setActive(id); setEditing(id); o.onTool('select'); o.onGo(el.dataset.layer) }
     return true
   }
 
   const mine = queue.notes.filter((n) => n.status === 'draft' && n.from === 'client')
   const reopen = (n: NoteView) => {
-    const c = document.querySelector('.rk-canvas')?.getBoundingClientRect()
+    const canvas = document.querySelector('.rk-canvas'), c = canvas?.getBoundingClientRect()
     const b = n.target ? document.querySelector(`.rk-canvas [data-layer="${CSS.escape(n.target)}"]`)?.getBoundingClientRect() : undefined
-    if (c) setComposer({ id: n.key, text: n.text, x: Math.min((b?.right ?? c.left) - c.left + 28, c.width - 264), y: (b?.top ?? c.top) - c.top })
+    if (canvas && c) setComposer({ id: n.key, text: n.text, ...boxAt((b?.right ?? c.left) - c.left + 28, (b?.top ?? c.top) - c.top, canvas) })
   }
   const send = async () => {
     const url = queue.clientLink()

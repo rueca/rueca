@@ -51,7 +51,9 @@ export interface StudioSnapshot {
   t?: number
   /** a doc store's state, when given and under ~50 KB (share links don't carry docs) */
   doc?: { id: string; value: unknown } | { id: string; omitted: 'too large' }
-  view: { width: number; height: number; theme: 'light' | 'dark' }
+  /** what they were looking at. `page`: a web page at a named size ("Phone"), so width and height are the page's
+      own, not the tool's window */
+  view: { width: number; height: number; theme: 'light' | 'dark'; page?: string }
   /** set when the snapshot is a starred version, not the state someone was in: its name, and the keys a version
       holds. `changed` lists only those; the other values are just where the person happened to be */
   pick?: { name: string; keys: string[] }
@@ -169,7 +171,7 @@ export function formatNotePrompt(note: Pick<NoteInput, 'kind' | 'text' | 'snapsh
     `- ${c.label} (\`${k}\`): ${JSON.stringify(c.value)} (default ${JSON.stringify(c.default)})${c.hint ? ` — ${c.hint}` : ''}`)
   const head = note.kind === 'values'
     ? `Apply these tuned values to ${s.tool}. Each is a param key in the schema:`
-    : `A note on ${s.tool}${s.version ? `, version “${s.version.name}”${s.version.tuned ? ` (changed by hand: ${s.version.tuned.join(', ')})` : ''}` : ''}:\n\n${note.text ?? ''}\n\nValues when it was written:`
+    : `A note on ${s.tool}${s.version ? `, version “${s.version.name}”${s.version.tuned ? ` (changed by hand: ${s.version.tuned.join(', ')})` : ''}` : ''}${s.view.page ? `, seen at ${s.view.page.toLowerCase()} size (${s.view.width} × ${s.view.height})` : ''}:\n\n${note.text ?? ''}\n\nValues when it was written:`
   return `${head}\n\n${lines.join('\n') || '- (no changes from defaults)'}\n\nOpen this state: ${s.url}\n`
 }
 

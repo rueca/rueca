@@ -84,6 +84,9 @@ export interface SpringDef extends Base<{ stiffness: number; damping: number; ma
 /** how something moves: a curve, a spring by feel, or a spring by its physics (core/motion). `presets`: the named
     starting points offered above the graph; `{}` for none */
 export interface MotionDef extends Base<Motion> { type: 'motion'; presets?: Record<string, Motion> }
+/** The width a web page is shown at, in px. It says where someone is looking, not what the design is: links carry it,
+    undo, reset, presets and versions leave it alone, and it is never drawn as a row (the shell's size menu sets it). */
+export interface PageDef extends Base<number> { type: 'page' }
 export interface ImageDef extends Base<string | null> { type: 'image'; accept?: string }
 /** Opaque document value — never rendered as a row, but undoable, persisted and shared
    (`share: false` keeps a large one out of links).
@@ -99,7 +102,7 @@ export interface MonitorDef { type: 'monitor'; label?: string; get: () => number
 
 export type ValueDef =
   | NumberDef | RangeDef | AngleDef | Vec2Def | Vec3Def | SizeDef | ColorDef | PaletteDef | GradientDef
-  | SelectDef | MultiDef | BoolDef | TextDef | SeedDef | CurveDef | SpringDef | MotionDef | ImageDef | DataDef<any>
+  | SelectDef | MultiDef | BoolDef | TextDef | SeedDef | CurveDef | SpringDef | MotionDef | PageDef | ImageDef | DataDef<any>
 export type ParamDef = ValueDef | ActionDef | MonitorDef
 
 export interface FolderOptions {
@@ -150,6 +153,8 @@ export const p = {
   spring: (value: SpringDef['value'], o: Opt<SpringDef> = {}): SpringDef => ({ type: 'spring', value, ...o }),
   /** how something moves, tuned on a graph: `p.motion({ duration: 480, bounce: 0.35 })`. Play it with `timing(v.key)` */
   motion: (value: Motion, o: Opt<MotionDef> = {}): MotionDef => ({ type: 'motion', value, ...o }),
+  /** the width a web page is shown at: `width: p.page()` for a laptop, `p.page(390)` to start on a phone. See usePage */
+  page: (value = 1280, o: Opt<PageDef> = {}): PageDef => ({ type: 'page', value, ...o }),
   /** images are kept out of localStorage and share links by default (quota, privacy) */
   image: (value: string | null = null, o: Opt<ImageDef> = {}): ImageDef => ({ type: 'image', value, persist: false, share: false, ...o }),
   /** hidden document value: `p.data<Layer[]>([])` — typed, undoable, persisted, not rendered */
@@ -207,7 +212,7 @@ export function layoutFolder(
   f: Folder, values: Values, defaults: Values,
   o: { keys?: string[]; published?: boolean; moreOpen?: boolean } = {},
 ): FolderLayout {
-  const entries = Object.entries(f.params).filter(([k, d]) => d.type !== 'data' && (!o.keys || o.keys.includes(k)) && (!o.published || ('publish' in d && d.publish)))
+  const entries = Object.entries(f.params).filter(([k, d]) => d.type !== 'data' && d.type !== 'page' && (!o.keys || o.keys.includes(k)) && (!o.published || ('publish' in d && d.publish)))
   const changedKey = (k: string) => !equal(values[k], defaults[k])
   const active = ([, d]: [string, ParamDef]) => !d.when || d.when(values)
   const toggleDef = f.toggle ? f.params[f.toggle] : undefined
@@ -319,6 +324,7 @@ export function coerce(def: ParamDef, value: unknown): { ok: true; value: unknow
     case 'size': { const o = obj(value, ['w', 'h']); return o && o.w > 0 && o.h > 0 ? { ok: true, value: within(o, def) } : bad('expected { w, h } > 0') }
     case 'spring': { const o = obj(value, ['stiffness', 'damping', 'mass']); return o ? { ok: true, value: o } : bad('expected { stiffness, damping, mass }') }
     case 'motion': { const m = asMotion(value); return m ? { ok: true, value: m } : bad('expected { duration, curve }, { duration, bounce } or { stiffness, damping, mass }') }
+    case 'page': { const n = num(value); return n === undefined ? bad('expected a width in px') : { ok: true, value: Math.round(Math.min(2560, Math.max(280, n))) } }
     case 'color': return typeof value === 'string' && HEX.test(value.trim()) ? { ok: true, value: value.trim() } : bad('expected a hex colour')
     case 'palette': return Array.isArray(value) && value.length > 0 && value.every((c) => typeof c === 'string' && HEX.test(c)) ? { ok: true, value: def.max ? value.slice(0, def.max) : value } : bad('expected hex colours')
     case 'gradient': {

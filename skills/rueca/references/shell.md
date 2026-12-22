@@ -19,6 +19,7 @@ Ask in this order. The first yes is its home, and it has no second one.
 | about sending the work to someone | the Share menu | `shareMenu` |
 | about the file (undo, reset, import) | the menu behind the name | `fileMenu` |
 | about how the canvas is viewed (the map, a grid) | the zoom menu, bottom right | `viewMenu` |
+| the size a web page is seen at | the top of the same menu | `usePage`; you add nothing |
 | anything else, and everything above again | the palette, `⌘K` | `commands` |
 
 If it fits none, it probably doesn't belong in the tool. Don't invent a region for it.
@@ -201,6 +202,46 @@ const player = useFlowPlayer({ flow, places, stage, screen, onScreen, clock, pre
 A prototype with one screen and no flow still uses `FlowStage` with a single screen and no links; leave out the
 map toggle and `clientNav`.
 
+## Web pages
+
+A page is shown in a frame that stands in for the browser window: a laptop, a tablet, a phone, or any width in between.
+
+```tsx
+doc: folder('Document', { width: p.page(), … })                     // in the schema; p.page(390) starts on a phone
+const page = usePage(params, { client })                            // after useClientMode
+const notes = useNotes(params, { page, picks, … })
+<Shell page={page} …>
+  {picks.board && !client
+    ? <PickBoard picks={picks} render={(x) => <PageFrame page={page}><Home {...x} /></PageFrame>} />
+    : <FlowStage …>{(s) => <PageFrame page={page}><Screen id={s.id} {...v} /></PageFrame>}</FlowStage>}
+</Shell>
+```
+
+Write the page as a page, with the frame in the window's place:
+
+| A site has | Here |
+|---|---|
+| `@media (max-width: 640px)` | `@container page (max-width: 640px)` |
+| `100vw`, `100vh`, `100dvh` | `100cqw`, `100cqh` |
+| a background on `body` | the background on your wrapper, with `min-height: 100cqh` |
+| `position: fixed`, `sticky` | the same: they hold to the frame |
+
+`@media` and `vw` answer the browser window, so on the canvas they show the wrong layout. The console names the first
+rule that does this. In Tailwind 4 use container variants (`@max-[640px]/page:`), not `md:`. To ship the page, put
+`container: page / inline-size` on `body` and keep the styles as they are.
+
+- The person picks a size in the zoom menu or with `1` `2` `3`, and drags the page's right edge to any other. Don't bind
+  those keys. Don't add a row, a tab or a button for the size.
+- The size is where they are looking, not part of the design. Undo, reset and versions leave it alone, so it is never in
+  `VERSION`. A link and a note carry it, and the board shows every version at it.
+- On a client's own phone or tablet there is no frame: the page fills the screen at its real size, and their comments say
+  "Phone" (a comment made at the page's starting size names none). On a laptop they get a Phone button beside Comment.
+- A control's value is the same at every size, so let the styles scale it: `font-size: calc(var(--size) * var(--type))`,
+  with `--type: .66` in the phone's rule. The slider then works at both.
+- Several pages are a flow like any other: one `PageFrame` per screen. A page reached by a link opens at its top.
+- A page may be as long as it needs; it scrolls in its frame. Give each section a `data-layer`: choosing it in the left
+  column scrolls to it.
+
 ## Motion that isn't a screen change
 
 A component that animates itself (a button press, a menu opening, a loading state): give it a `p.motion` line and hand
@@ -225,6 +266,7 @@ Say so in the handoff instead of improvising:
 
 - Dragging or stretching the timeline's bars. They show the motion; the panel changes it.
 - Resizing or turning a piece by hand, and snapping to a grid or to other pieces. Give it size and turn rows.
+- A control with its own value for each size, and two sizes side by side.
 - Pan and zoom on the canvas. The artifact is fitted to the space; a very large flow map gets small.
 - Wrapping a page that isn't built from React components in the project (another framework, a live site).
 - Export to image or video.

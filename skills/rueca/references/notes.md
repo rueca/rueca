@@ -35,7 +35,8 @@ other. Oldest first is the order they were written.
     "changed": { "radius": { "value": 22, "default": 14, "label": "Corner radius" } },
     "values": { "screen": "cart", "radius": 22 },    // every value, including which screen
     "t": 0,                                          // the playhead in ms, when they were in Motion
-    "version": { "name": "Late", "tuned": ["over"] } // the direction (or pick) it is about, and what they changed on it
+    "version": { "name": "Late", "tuned": ["over"] },// the direction (or pick) it is about, and what they changed on it
+    "view": { "width": 412, "height": 780, "page": "Phone" }  // a web page: the size they saw it at. Check your fix there
   }
 }
 ```

@@ -62,7 +62,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 export function pickKeys(params: AnyParams, o: { keys?: string[]; except?: string[] } = {}): string[] {
   return Object.keys(params.getState().defaults).filter((k) => {
     const d = params.defs[k] as { share?: boolean } | undefined
-    return !!d && isValueDef(params.defs[k]) && d.share !== false && (!o.keys || o.keys.includes(k)) && !o.except?.includes(k)
+    return !!d && isValueDef(params.defs[k]) && params.defs[k].type !== 'page' && d.share !== false && (!o.keys || o.keys.includes(k)) && !o.except?.includes(k)
   })
 }
 

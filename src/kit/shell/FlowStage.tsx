@@ -65,7 +65,7 @@ export interface FlowPlayerOptions {
 export function useFlowPlayer(o: FlowPlayerOptions) {
   const { flow, places, screen, stage, clock } = o
   const [walkGhost, setWalkGhost] = useState<string | null>(null)
-  const pending = useRef<{ from: string; to: string } | null>(null)
+  const pending = useRef<{ from: string; to: string; back: boolean } | null>(null)
   const trail = useRef<string[]>([])
   const seq = useRef(0)
   const latest = useRef(o)
@@ -100,7 +100,7 @@ export function useFlowPlayer(o: FlowPlayerOptions) {
     if (to === screen || !flow.screens.some((s) => s.id === to)) return
     if (back) trail.current.pop(); else trail.current.push(screen)
     const k = latest.current.arrive(to).kind
-    pending.current = { from: screen, to }
+    pending.current = { from: screen, to, back }
     setWalkGhost(k === 'push' || k === 'fade' ? screen : null)
     latest.current.onScreen(to)
   }
@@ -108,6 +108,8 @@ export function useFlowPlayer(o: FlowPlayerOptions) {
     const go = pending.current
     if (!go || go.to !== screen) return
     pending.current = null
+    // a page reached by a link opens at its top; going back finds it where it was left
+    if (!go.back) for (const b of stage.current?.querySelectorAll(`[data-flow-screen="${CSS.escape(go.to)}"] .rk-page-in`) ?? []) b.scrollTop = 0
     const token = ++seq.current
     const anims = screenTransition(spec(go.to, go.from), elsFor(go.to, walkGhost ? go.from : null))
     anims.forEach((a) => a.play())

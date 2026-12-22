@@ -69,7 +69,7 @@ export function Controls({ params, folders, also, reset = true, clock }: Control
       {ids.map((id) => {
         const f = params.schema[id]
         if (!f || (f.when && !f.when(values))) return null
-        const shown = Object.entries(f.params as Record<string, ParamDef>).filter((e): e is [string, ValueDef] => isValueDef(e[1]) && e[1].type !== 'data' && (!e[1].when || e[1].when(values)))
+        const shown = Object.entries(f.params as Record<string, ParamDef>).filter((e): e is [string, ValueDef] => isValueDef(e[1]) && e[1].type !== 'data' && e[1].type !== 'page' && (!e[1].when || e[1].when(values)))
         if (!shown.length) return null
         const keys = shown.map(([k]) => k)
         return (

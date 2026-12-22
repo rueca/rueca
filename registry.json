@@ -756,6 +756,16 @@
           "target": "@components/studio/shell/notes.tsx"
         },
         {
+          "path": "src/kit/shell/page-size.ts",
+          "type": "registry:lib",
+          "target": "@components/studio/shell/page-size.ts"
+        },
+        {
+          "path": "src/kit/shell/page.tsx",
+          "type": "registry:component",
+          "target": "@components/studio/shell/page.tsx"
+        },
+        {
           "path": "src/kit/shell/pick-list.ts",
           "type": "registry:lib",
           "target": "@components/studio/shell/pick-list.ts"

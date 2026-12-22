@@ -11,17 +11,19 @@
    to offer goes in the file menu, the share menu, the zoom menu or the palette (⌘K). */
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Menu } from '@base-ui/react/menu'
-import { ChevronDown, ChevronLeft, ChevronRight, PanelLeft, PanelLeftClose, Play } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Laptop, PanelLeft, PanelLeftClose, Play, Smartphone, Tablet } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/geist-mono'
 import './shell.css'
 import { pauseHotkeys, useHotkeys } from '../core/hotkeys'
 import { useTheme } from '../core/theme'
 import { roveKey } from './rows'
+import { PAGE_SIZES, revealPiece } from './page-size'
+import type { PageView } from './page'
 
 export interface ShellMode { id: string; label: string; badge?: number; panel: ReactNode; /** docks under the canvas while this mode is on (a timeline) */ dock?: ReactNode }
 export interface ShellTool { id: string; label: string; icon: ReactNode; hotkey?: string; /** also offered to a client in the present view */ client?: boolean }
-export type ShellMenuItem = { label: string; icon?: ReactNode; kbd?: string; onSelect?: () => void } | 'separator'
+export type ShellMenuItem = { label: string; icon?: ReactNode; kbd?: string; /** the one that is on: a check takes the icon's place */ current?: boolean; onSelect?: () => void } | 'separator'
 export interface ShellCommand { label: string; run: () => void }
 type UpTo3<T> = [T] | [T, T] | [T, T, T]
 
@@ -44,6 +46,8 @@ export interface ShellProps {
   shareMenu: ShellMenuItem[]
   /** view options live behind the zoom percentage, never at rest */
   viewMenu?: ShellMenuItem[]
+  /** a web page is on the canvas (usePage): its sizes head the zoom menu, and a client can look at it as on a phone */
+  page?: PageView
   /** both columns closed: what a client sees */
   present: boolean
   onPresent: (on: boolean) => void
@@ -76,6 +80,10 @@ export const shellToast = (msg: string) => pushToast(msg)
 
 /** Fired on window after the canvas re-fits, so overlays that measure the DOM (pins) can follow. */
 export const LAYOUT_EVENT = 'rueca:layout'
+/** Ask the canvas to fit its content again (a page's edge was let go). */
+export const REFIT_EVENT = 'rueca:refit'
+const PHONE = PAGE_SIZES.find((s) => s.id === 'phone')!
+const SIZE_ICON: Record<string, typeof Laptop> = { laptop: Laptop, tablet: Tablet, phone: Smartphone }
 
 export function Shell(p: ShellProps) {
   const { theme, toggle: toggleTheme } = useTheme()
@@ -106,22 +114,29 @@ export function Shell(p: ShellProps) {
     return () => m.removeEventListener('change', on)
   }, [])
 
+  /* a client's own phone: the page is the screen, at its real size */
+  const fill = p.present && !!p.page?.fill
+  /* a piece chosen in the left column may be further down the page */
+  useEffect(() => { if (!p.present) revealPiece(canvas.current, p.selected) }, [p.selected, p.present])
+
   /* scale the canvas content to fit, and say so */
   useLayoutEffect(() => {
     const c = canvas.current, f = fit.current
     if (!c || !f) return
     const run = () => {
       const w = f.offsetWidth, h = f.offsetHeight
-      if (!w || !h) return
+      if (!w || !h || f.querySelector('[data-resizing]')) return
+      if (fill) { setZoom(1); window.dispatchEvent(new Event(LAYOUT_EVENT)); return }
       const z = Math.min(1, Math.max(0.1, Math.min((c.clientWidth - 72) / w, (c.clientHeight - 132) / h)))
       setZoom(z) // the scale is applied from state below, so the picture can never disagree with the number
       window.dispatchEvent(new Event(LAYOUT_EVENT))
     }
     const ro = new ResizeObserver(run)
     ro.observe(c); ro.observe(f)
+    window.addEventListener(REFIT_EVENT, run)
     run()
-    return () => ro.disconnect()
-  }, [])
+    return () => { ro.disconnect(); window.removeEventListener(REFIT_EVENT, run) }
+  }, [fill])
   useEffect(() => { window.dispatchEvent(new Event(LAYOUT_EVENT)) })
 
   /* a client's link: the tool's own keys (undo, star, ⌘K…) are off, whoever bound them */
@@ -142,9 +157,13 @@ export function Shell(p: ShellProps) {
   const commands = useMemo<ShellCommand[]>(() => [
     ...p.modes.map((m) => ({ label: m.label, run: () => p.onMode(m.id) })),
     ...(p.commands ?? []),
+    ...(p.page ? PAGE_SIZES.map((s) => ({ label: `${s.label} size`, run: () => p.page!.show(s.width) })) : []),
     { label: p.present ? 'Exit present' : 'Present', run: () => p.onPresent(!p.present) },
     { label: theme === 'dark' ? 'Light interface' : 'Dark interface', run: toggleTheme },
   ], [p, theme, toggleTheme])
+
+  const onPhone = p.page?.width === PHONE.width
+  const sizes: ShellMenuItem[] = p.page ? [...PAGE_SIZES.map((s, i) => { const I = SIZE_ICON[s.id]; return { label: s.label, icon: <I className="rk-i" />, kbd: String(i + 1), current: s.width === p.page!.width, onSelect: () => p.page!.show(s.width) } }), ...(p.viewMenu?.length ? ['separator' as const] : [])] : []
 
   const ident = (
     <ShellMenu items={p.fileMenu ?? []} align="start">
@@ -154,7 +173,7 @@ export function Shell(p: ShellProps) {
 
   return (
     <ShellCtx.Provider value={{ root }}>
-      <div ref={setRoot} className="rk" data-theme={theme} data-tool={p.tool} data-left={leftOpen ? undefined : 'closed'} data-present={p.present || undefined}>
+      <div ref={setRoot} className="rk" data-theme={theme} data-tool={p.tool} data-left={leftOpen ? undefined : 'closed'} data-present={p.present || undefined} data-fill={fill || undefined}>
         <div className="rk-left">
           <div className="rk-ident">{ident}<span className="rk-sp" />
             <button className="rk-ib" title="Hide sidebar" aria-label="Hide sidebar" onClick={() => setLeftOpen(false)}><PanelLeftClose className="rk-i" /></button>
@@ -163,7 +182,7 @@ export function Shell(p: ShellProps) {
         </div>
 
         <div className="rk-canvas" ref={canvas} onClick={(e) => {
-          if ((e.target as HTMLElement).closest('.rk-dock,.rk-zoom,.rk-client,.rk-pins,.rk-pop,.rk-fallback,.rk-toast,.rk-board')) return
+          if ((e.target as HTMLElement).closest('.rk-dock,.rk-zoom,.rk-client,.rk-pins,.rk-pop,.rk-fallback,.rk-toast,.rk-board,.rk-page-edge')) return
           const b = e.currentTarget.getBoundingClientRect()
           p.onCanvasClick?.(e, { x: e.clientX - b.left, y: e.clientY - b.top })
         }}>
@@ -177,15 +196,16 @@ export function Shell(p: ShellProps) {
             <i className="rk-dv" />
             <button className="rk-kb rk-mono" title="Everything else" onClick={() => setPalette(true)}>⌘K</button>
           </div>
-          <ShellMenu align="end" side="top" items={[...(p.viewMenu ?? []), ...(p.viewMenu?.length ? ['separator' as const] : []), { label: theme === 'dark' ? 'Light interface' : 'Dark interface', onSelect: toggleTheme }]}>
-            <button className="rk-zoom rk-mono" aria-label="Zoom and view options">{Math.round(zoom * 100)}%<ChevronDown className="rk-i" /></button>
+          <ShellMenu align="end" side="top" items={[...sizes, ...(p.viewMenu ?? []), ...(p.viewMenu?.length || p.page ? ['separator' as const] : []), { label: theme === 'dark' ? 'Light interface' : 'Dark interface', onSelect: toggleTheme }]}>
+            <button className="rk-zoom rk-mono" aria-label="Zoom and view options">{p.page && <span>{p.page.label}</span>}{Math.round(zoom * 100)}%<ChevronDown className="rk-i" /></button>
           </ShellMenu>
 
           <div className="rk-client">
             <div className="rk-cname"><i className="rk-mark" />{p.name}</div>
             {!closed && <button className="rk-exit" onClick={() => p.onPresent(false)}>Exit preview <kbd className="rk-kbd">Esc</kbd></button>}
-            {(tools.length > 0 || p.clientAction || p.clientNav) && <div className="rk-cbar">
+            {(tools.length > 0 || p.clientAction || p.clientNav || p.page) && <div className="rk-cbar">
               {p.clientNav && <div className="rk-step"><button aria-label="Previous screen" disabled={!p.clientNav.onPrev} onClick={p.clientNav.onPrev}><ChevronLeft className="rk-i" /></button><span>{p.clientNav.label}</span><button aria-label="Next screen" disabled={!p.clientNav.onNext} onClick={p.clientNav.onNext}><ChevronRight className="rk-i" /></button><i className="rk-dv" /></div>}
+              {p.page && !fill && <button aria-pressed={onPhone} onClick={() => p.page!.show((onPhone ? PAGE_SIZES[0] : PHONE).width)}><Smartphone className="rk-i" />Phone</button>}
               {tools.map((t) => <button key={t.id} aria-pressed={t.id === p.tool} onClick={() => p.onTool(t.id === p.tool ? p.tools[0].id : t.id)}>{t.icon}{t.label}</button>)}
               {p.clientAction && <button className="rk-primary" onClick={p.clientAction.onSelect}>{p.clientAction.label}</button>}</div>}
           </div>
@@ -228,7 +248,7 @@ export function ShellMenu({ items, children, align = 'start', side = 'bottom' }:
           <Menu.Popup className="rk-pop">
             {items.map((it, i) => it === 'separator'
               ? <Menu.Separator key={i} className="rk-pop-sep" />
-              : <Menu.Item key={i} className="rk-pop-item" onClick={it.onSelect}>{it.icon}<span>{it.label}</span>{it.kbd && <kbd className="rk-kbd">{it.kbd}</kbd>}</Menu.Item>)}
+              : <Menu.Item key={i} className="rk-pop-item" onClick={it.onSelect} aria-current={it.current || undefined}>{it.current ? <Check className="rk-i" /> : it.icon}<span>{it.label}</span>{it.kbd && <kbd className="rk-kbd">{it.kbd}</kbd>}</Menu.Item>)}
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

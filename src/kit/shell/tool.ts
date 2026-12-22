@@ -9,6 +9,22 @@ const CLIENT = /[#?&]client(?=[&=]|$)/
 /** a hash the kit wrote: a share link, or comments coming back. Anything else is an anchor inside the prototype */
 const OURS = /[#&](?:p|notes)=/
 
+/** a screen too small for the tool: a phone, either way up */
+export const NARROW = '(max-width: 560px), (max-height: 500px) and (pointer: coarse)'
+
+/** Does a media query match, now and as it changes? */
+export function useMedia(query: string | false): boolean {
+  const [on, setOn] = useState(() => !!query && typeof matchMedia !== 'undefined' && matchMedia(query).matches)
+  useEffect(() => {
+    if (!query) return setOn(false)
+    const m = matchMedia(query), see = () => setOn(m.matches)
+    see()
+    m.addEventListener('change', see)
+    return () => m.removeEventListener('change', see)
+  }, [query])
+  return on
+}
+
 /** Was this page opened from a link marked `&client`? */
 export const isClientLink = () => typeof location !== 'undefined' && CLIENT.test(location.hash + location.search)
 
@@ -17,17 +33,10 @@ export const isClientLink = () => typeof location !== 'undefined' && CLIENT.test
  * way, there is no way from it into the designer's tool. The designer sees what a client will with ▶, which keeps the
  * way out. Give `forced` to the Shell as `locked`.
  */
-export function useClientMode({ narrow = '(max-width: 560px), (max-height: 500px) and (pointer: coarse)' }: { narrow?: string | false } = {}) {
+export function useClientMode({ narrow = NARROW }: { narrow?: string | false } = {}) {
   const [linked, setLinked] = useState(isClientLink)
   const [asked, setAsked] = useState(linked)
-  const [small, setSmall] = useState(() => !!narrow && typeof matchMedia !== 'undefined' && matchMedia(narrow).matches)
-  useEffect(() => {
-    if (!narrow) return
-    const m = matchMedia(narrow)
-    const on = () => setSmall(m.matches)
-    m.addEventListener('change', on)
-    return () => m.removeEventListener('change', on)
-  }, [narrow])
+  const small = useMedia(narrow)
   /* another link pasted into this tab changes the view with it. A link inside the prototype (`href="#order"`) doesn't:
      the client's address is put back, or a reload would open the tool. A hash route (`#/…`) is a page: leave it alone */
   useEffect(() => {

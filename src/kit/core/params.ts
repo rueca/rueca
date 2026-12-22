@@ -334,7 +334,11 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
     emit(s.values, { label: l, kind: 'edit' })
   }
 
-  const jump = (values: V, meta: CommitMeta) => {
+  /** where someone is looking (a page's size) isn't part of what is undone or reset: those keys stay as they are */
+  const looking = Object.keys(defs).filter((k) => defs[k].type === 'page')
+  const jump = (to: V, meta: CommitMeta) => {
+    const now = store.getState().values as Values
+    const values = looking.length ? { ...to, ...Object.fromEntries(looking.map((k) => [k, now[k]])) } : to
     store.setState({ values, committed: values })
     save(values)
     emit(values, meta)
@@ -342,7 +346,7 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
 
   const apply = (pr: Preset<V>) => {
     const s = store.getState()
-    const base = pr.mode === 'replace' ? defaults : s.values
+    const base = pr.mode === 'replace' ? { ...defaults, ...Object.fromEntries(looking.map((k) => [k, (s.values as Values)[k]])) } : s.values
     store.setState({ values: { ...base, ...structuredClone(pr.values) } as V })
     commit(`Preset: ${pr.name}`)
   }
@@ -380,7 +384,7 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
     reset: (keys?: (keyof V)[]) => {
       const s = store.getState()
       const next = { ...s.values }
-      for (const k of keys ?? (Object.keys(defaults) as (keyof V)[])) (next as Values)[k as string] = structuredClone((defaults as Values)[k as string])
+      for (const k of keys ?? (Object.keys(defaults).filter((x) => !looking.includes(x)) as (keyof V)[])) (next as Values)[k as string] = structuredClone((defaults as Values)[k as string])
       store.setState({ values: next })
       commit(keys?.length === 1 ? `Reset ${labelOf(keys[0] as string)}` : 'Reset')
     },
@@ -412,7 +416,7 @@ export function createParams<S extends Schema>(schema: S, opts: ParamOptions<Sch
     onCommit: (fn: (v: V, meta: CommitMeta) => void) => { commitListeners.add(fn); return () => { commitListeners.delete(fn) } },
     savePreset: (name: string, o: { keys?: (keyof V)[] } = {}) => {
       const s = store.getState()
-      const keys = (o.keys ?? opts.presetKeys ?? (Object.keys(s.values).filter((k) => flag(k, 'share') && isValueDef(defs[k]) && defs[k].type !== 'data') as (keyof V)[])) as string[]
+      const keys = (o.keys ?? opts.presetKeys ?? (Object.keys(s.values).filter((k) => flag(k, 'share') && isValueDef(defs[k]) && defs[k].type !== 'data' && defs[k].type !== 'page') as (keyof V)[])) as string[]
       const values = Object.fromEntries(keys.map((k) => [k, structuredClone((s.values as Values)[k])])) as Partial<V>
       // a built-in's name would make the user's copy unreachable — presets apply by name (break-it V12)
       let final = name.trim() || 'Preset'

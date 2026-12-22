@@ -249,7 +249,8 @@
 .rk[data-tool=select]:not([data-present]) .rk-canvas [data-layer]:hover{outline:1px solid color-mix(in srgb,var(--rk-sel) 55%,transparent)}
 .rk:not([data-present]) .rk-canvas [data-layer][data-sel]{outline:2px solid var(--rk-sel)}
 .rk[data-tool=comment] .rk-canvas{cursor:crosshair}
-.rk[data-tool=comment] .rk-canvas [data-layer]:hover{outline:2px solid var(--rk-note)}
+/* a finger doesn't hover: after a tap the outline would stay */
+@media (hover:hover){.rk[data-tool=comment] .rk-canvas [data-layer]:hover{outline:2px solid var(--rk-note)}}
 .rk[data-tool=hand] .rk-canvas{cursor:grab}
 .rk-canvas:has([data-placing]){cursor:crosshair}
 .rk[data-tool=select]:not([data-present]) .rk-stage [data-pieces] [data-layer]{touch-action:none;user-select:none;-webkit-user-select:none}
@@ -275,7 +276,7 @@ button.rk-crumb:hover{color:var(--rk-fg)}
 .rk-client .rk-cbar .rk-step{display:flex;align-items:center;gap:2px;padding:0 4px 0 0;color:var(--rk-fg-2)}
 .rk-client .rk-cbar .rk-step button{width:32px;padding:0;justify-content:center}
 .rk-client .rk-cbar .rk-step button:disabled{opacity:.35;pointer-events:none}
-.rk-client .rk-cbar .rk-step span{min-width:64px;text-align:center;font-weight:550;color:var(--rk-fg)}
+.rk-client .rk-cbar .rk-step span{white-space:nowrap;min-width:64px;text-align:center;font-weight:550;color:var(--rk-fg)}
 .rk-row.rk-seg.rk-bare{padding:2px}
 .rk-row.rk-seg.rk-bare .rk-segc{flex:1}
 .rk-row.rk-seg.rk-bare .rk-segc button{min-width:0}
@@ -315,3 +316,37 @@ button.rk-crumb:hover{color:var(--rk-fg)}
 .rk-tile-b *{pointer-events:none}
 /* the stage's own pieces sit inside .rk-flow, where the resets don't reach */
 .rk-stage,.rk-scr,.rk-scr-label,.rk-scr-body{box-sizing:border-box}
+/* a web page in its frame: the frame is the browser window (page.tsx). The page scrolls in it, position: fixed holds to
+   it, and @container page (…), cqw and cqh answer it */
+.rk-page{position:relative;flex:none;box-sizing:border-box}
+.rk-page-w{height:100%;overflow:hidden;container:page/size;contain:layout paint;background:#fff;border-radius:calc(8px/var(--rk-z,1))}
+.rk-page::after{content:"";position:absolute;inset:0;border-radius:calc(8px/var(--rk-z,1));box-shadow:0 0 0 calc(1px/var(--rk-z,1)) var(--rk-line);pointer-events:none}
+.rk-page-in{height:100%;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;outline:0}
+.rk-page-in::-webkit-scrollbar{display:none}
+.rk-page[data-resizing]{height:var(--held)!important}
+.rk-page-edge{position:absolute;top:0;bottom:0;left:100%;width:calc(20px/var(--rk-z,1));cursor:ew-resize;touch-action:none;outline:0}
+.rk-page-edge::after{content:"";position:absolute;top:50%;left:calc(8px/var(--rk-z,1));width:calc(4px/var(--rk-z,1));height:calc(36px/var(--rk-z,1));margin-top:calc(-18px/var(--rk-z,1));border-radius:calc(2px/var(--rk-z,1));background:var(--rk-fg-3);opacity:0;transition:opacity .15s}
+.rk-canvas:hover .rk-page-edge::after{opacity:.55}
+.rk-canvas .rk-page-edge:hover::after,.rk-page[data-resizing] .rk-page-edge::after{opacity:1;background:var(--rk-fg-2)}
+.rk-canvas .rk-page-edge:focus-visible::after{opacity:1;background:var(--rk-sel)}
+.rk[data-present] .rk-page-edge,.rk-board .rk-page-edge,.rk-stage[data-map] .rk-page-edge,.rk-scr[data-flow-ghost] .rk-page-edge{display:none}
+/* a whole band of a page touches the frame on both sides: its outline is drawn just inside */
+.rk-canvas .rk-page-in :is(header,nav,main,section,article,footer)[data-layer]{outline-offset:-2px}
+/* on the board the pages scroll together; the wheel reaches the page, a click still picks the tile */
+.rk-tile-b .rk-page-in{pointer-events:auto}
+.rk-zoom span{font:500 12px/16px InterVariable,"Inter Variable",sans-serif;color:var(--rk-fg);margin-right:2px}
+.rk-pop-item[aria-current] .rk-i{color:var(--rk-fg)}
+/* a client's own phone: no frame and no margins. The page is the screen, and the bar is docked under it */
+.rk[data-fill] .rk-flow{inset:0 0 calc(52px + env(safe-area-inset-bottom,0px));transform:none;display:block}
+.rk[data-fill] :is(.rk-stage,.rk-scr[data-current],.rk-scr[data-flow-ghost],.rk-scr-body,.rk-page){display:block;width:100%;height:100%}
+.rk[data-fill] .rk-page-w{border-radius:0}.rk[data-fill] .rk-page::after{display:none}
+.rk[data-fill] .rk-client .rk-cname{display:none}
+.rk[data-fill] .rk-client .rk-exit{top:auto;bottom:calc(62px + env(safe-area-inset-bottom,0px));background:var(--rk-panel);box-shadow:0 0 0 .5px var(--rk-line),var(--rk-shadow)}
+.rk[data-fill] .rk-client .rk-cbar{left:0;right:0;bottom:0;transform:none;height:calc(52px + env(safe-area-inset-bottom,0px));padding:0 6px env(safe-area-inset-bottom,0px);justify-content:center;border-radius:0;box-shadow:none;border-top:1px solid var(--rk-line)}
+.rk[data-fill] .rk-client .rk-cbar button{height:40px;white-space:nowrap}
+/* no room for both words once there is something to send: the comment tool keeps its icon */
+.rk[data-fill] .rk-cbar:has(.rk-primary) button[aria-pressed]{width:44px;padding:0;justify-content:center;gap:0;font-size:0}
+.rk[data-fill] .rk-toast{bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+/* under 16px a phone's browser zooms the whole page in when the box is tapped */
+@media (pointer:coarse){.rk-cmp textarea{font-size:16px;line-height:20px}}
+.rk-cmp textarea:focus-visible{outline:0}
